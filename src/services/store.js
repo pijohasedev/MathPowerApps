@@ -218,6 +218,90 @@ export const completeLatihanAsas = async (childId, score, totalQuestions, points
   }
 };
 
+export const getGameKpiSettings = async () => {
+  try {
+    const docRef = doc(db, "settings", "games");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      const rawTarget = Number(data.dailyTarget);
+      const dailyTarget = Number.isFinite(rawTarget) ? Math.max(1, Math.min(18, Math.round(rawTarget))) : 5;
+      return { dailyTarget };
+    }
+    return { dailyTarget: 5 };
+  } catch (error) {
+    console.error("Error getting game KPI settings: ", error);
+    return { dailyTarget: 5 };
+  }
+};
+
+export const updateGameKpiSettings = async (dailyTarget) => {
+  try {
+    const clamped = Math.max(1, Math.min(18, Math.round(Number(dailyTarget) || 5)));
+    await setDoc(doc(db, "settings", "games"), { dailyTarget: clamped }, { merge: true });
+    return clamped;
+  } catch (error) {
+    console.error("Error updating game KPI settings: ", error);
+    return null;
+  }
+};
+
+export const recordGamePlay = async (childId, gameId, pointsToReward) => {
+  try {
+    const profileRef = doc(db, "profiles", childId);
+    const profileSnap = await getDoc(profileRef);
+
+    if (profileSnap.exists()) {
+      const data = profileSnap.data();
+      const currentPoints = data.points || 0;
+      const newPoints = currentPoints + (pointsToReward || 0);
+
+      const todayDate = getLocalDateString();
+      let dailyGames = data.dailyGames || {};
+      if (dailyGames.date !== todayDate) {
+        dailyGames = { date: todayDate, counts: {}, kpiNotified: false };
+      }
+      const nextCounts = { ...(dailyGames.counts || {}) };
+      if (gameId) {
+        nextCounts[gameId] = (nextCounts[gameId] || 0) + 1;
+      }
+
+      const updatedDailyGames = {
+        date: todayDate,
+        counts: nextCounts,
+        kpiNotified: Boolean(dailyGames.kpiNotified),
+      };
+
+      await updateDoc(profileRef, {
+        points: newPoints,
+        dailyGames: updatedDailyGames,
+      });
+
+      return { newPoints, dailyGames: updatedDailyGames };
+    }
+    return null;
+  } catch (error) {
+    console.error("Error recording game play: ", error);
+    return null;
+  }
+};
+
+export const markGameKpiNotified = async (childId) => {
+  try {
+    const profileRef = doc(db, "profiles", childId);
+    const profileSnap = await getDoc(profileRef);
+    if (!profileSnap.exists()) return;
+    const data = profileSnap.data();
+    const todayDate = getLocalDateString();
+    const dailyGames = data.dailyGames && data.dailyGames.date === todayDate
+      ? { ...data.dailyGames, kpiNotified: true }
+      : { date: todayDate, counts: {}, kpiNotified: true };
+    await updateDoc(profileRef, { dailyGames });
+  } catch (error) {
+    console.error("Error marking game KPI notified: ", error);
+  }
+};
+
 export const resetQuestionForProfiles = async (questionId) => {
   try {
     const q = query(collection(db, "profiles"));
@@ -426,12 +510,13 @@ export const getTelegramSettings = async () => {
         notifyRedeem: data.notifyRedeem !== false,
         notifySifirAll: data.notifySifirAll !== false,
         notifyLatihanAsas: data.notifyLatihanAsas !== false,
+        notifyGameKpi: data.notifyGameKpi !== false,
       };
     }
-    return { token: '', chatId: '', notifyRedeem: true, notifySifirAll: true, notifyLatihanAsas: true };
+    return { token: '', chatId: '', notifyRedeem: true, notifySifirAll: true, notifyLatihanAsas: true, notifyGameKpi: true };
   } catch (error) {
     console.error("Error getting Telegram settings: ", error);
-    return { token: '', chatId: '', notifyRedeem: true, notifySifirAll: true, notifyLatihanAsas: true };
+    return { token: '', chatId: '', notifyRedeem: true, notifySifirAll: true, notifyLatihanAsas: true, notifyGameKpi: true };
   }
 };
 
@@ -444,6 +529,7 @@ export const updateTelegramSettings = async (token, chatId, preferences = {}) =>
       ...(preferences.notifyRedeem !== undefined ? { notifyRedeem: preferences.notifyRedeem } : {}),
       ...(preferences.notifySifirAll !== undefined ? { notifySifirAll: preferences.notifySifirAll } : {}),
       ...(preferences.notifyLatihanAsas !== undefined ? { notifyLatihanAsas: preferences.notifyLatihanAsas } : {}),
+      ...(preferences.notifyGameKpi !== undefined ? { notifyGameKpi: preferences.notifyGameKpi } : {}),
     };
     await setDoc(docRef, payload, { merge: true });
     return true;
@@ -579,6 +665,33 @@ export const notifyTelegramRedemption = async (childName, rewardTime, cost) => {
     return await sendTelegramNotification(message, settings);
   } catch (error) {
     console.error("Error sending redemption Telegram notification:", error);
+    return false;
+  }
+};
+
+export const notifyTelegramGameKpiCompleted = async (childName, completedCount, dailyTarget, totalPoints) => {
+  try {
+    const settings = await getTelegramSettings();
+    if (settings.notifyGameKpi === false) {
+      return false;
+    }
+
+    const name = escapeMarkdown(childName);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const timeStr = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+
+    const message = `🎮 *KPI PERMAINAN HARIAN TERCAPAI!* 🎮\n\n` +
+      `Tahniah! Anak anda, *${name}*, telah mencapai sasaran permainan minda matematik hari ini!\n\n` +
+      `👤 *Anak:* ${name}\n` +
+      `✅ *Pencapaian:* ${completedCount} / ${dailyTarget} permainan berbeza\n` +
+      `🏆 *Jumlah Mata Terkini:* ${totalPoints} mata\n` +
+      `📅 *Tarikh & Masa:* ${dateStr}, ${timeStr}\n\n` +
+      `Teruskan usaha mengasah minda kritis setiap hari! 🌟`;
+
+    return await sendTelegramNotification(message, settings);
+  } catch (error) {
+    console.error("Error sending Game KPI Telegram notification:", error);
     return false;
   }
 };

@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-hooks/purity */
 import React, { useState, useEffect, useRef } from 'react';
-import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, getLocalDateString, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
+import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, getGameKpiSettings, recordGamePlay, markGameKpiNotified, getLocalDateString, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, notifyTelegramGameKpiCompleted, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
 import LatexRenderer from '../components/LatexRenderer';
 import { createPortal } from 'react-dom';
 import '../calculator.css';
@@ -103,12 +103,15 @@ function ChildDashboard() {
   const [onlineProfiles, setOnlineProfiles] = useState([]);
   const [incomingInvites, setIncomingInvites] = useState([]);
   const [activeOnlineRoom, setActiveOnlineRoom] = useState(null);
+  const [gameKpiTarget, setGameKpiTarget] = useState(5);
 
   useEffect(() => {
     const fetchData = async () => {
       setProfiles(await getProfiles());
       setAllQuestions(await getQuestions());
       setRewardsList(await getRewards());
+      const kpiCfg = await getGameKpiSettings();
+      setGameKpiTarget(kpiCfg.dailyTarget || 5);
     };
     fetchData();
   }, []);
@@ -509,11 +512,33 @@ function ChildDashboard() {
     }
   };
 
-  const handleGameRewardPoints = async (pointsToAdd) => {
+  const handleGameRewardPoints = async (pointsToAdd, _gameLabel, gameId = null) => {
     if (!currentChild || !pointsToAdd) return;
-    const res = await updatePoints(currentChild.id, pointsToAdd);
-    if (res && typeof res.newPoints === 'number') {
-      setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints } : prev));
+    if (gameId) {
+      const [res, latestKpiCfg] = await Promise.all([
+        recordGamePlay(currentChild.id, gameId, pointsToAdd),
+        getGameKpiSettings(),
+      ]);
+      const activeTarget = latestKpiCfg?.dailyTarget || gameKpiTarget;
+      setGameKpiTarget(activeTarget);
+      if (res) {
+        setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints, dailyGames: res.dailyGames } : prev));
+        const completedCount = Object.keys(res.dailyGames?.counts || {}).length;
+        if (completedCount >= activeTarget && !res.dailyGames?.kpiNotified) {
+          await markGameKpiNotified(currentChild.id);
+          setCurrentChild((prev) =>
+            prev
+              ? { ...prev, dailyGames: { ...res.dailyGames, kpiNotified: true } }
+              : prev
+          );
+          await notifyTelegramGameKpiCompleted(currentChild.name, completedCount, activeTarget, res.newPoints);
+        }
+      }
+    } else {
+      const res = await updatePoints(currentChild.id, pointsToAdd);
+      if (res && typeof res.newPoints === 'number') {
+        setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints } : prev));
+      }
     }
     confetti({
       particleCount: 120,
@@ -619,6 +644,7 @@ function ChildDashboard() {
   
   const todayDate = getLocalDateString();
   const completedSifirs = (currentChild.dailySifir && currentChild.dailySifir.date === todayDate) ? currentChild.dailySifir.completed : [];
+  const dailyGameCounts = (currentChild.dailyGames && currentChild.dailyGames.date === todayDate) ? (currentChild.dailyGames.counts || {}) : {};
 
   return (
     <div className="flex gap-4 w-full">
@@ -649,7 +675,7 @@ function ChildDashboard() {
             </button>
           </li>
           <li>
-            <button onClick={() => setActiveTab('permainan')} className={`sidebar-link ${activeTab === 'permainan' ? 'active' : ''} w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg font-bold text-sm transition-all`}>
+            <button onClick={async () => { setActiveTab('permainan'); const cfg = await getGameKpiSettings(); setGameKpiTarget(cfg.dailyTarget || 5); }} className={`sidebar-link ${activeTab === 'permainan' ? 'active' : ''} w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg font-bold text-sm transition-all`}>
               <Gamepad2 size={18} /> Permainan Matematik
             </button>
           </li>
@@ -730,6 +756,8 @@ function ChildDashboard() {
             onlineProfiles={onlineProfiles}
             activeOnlineRoom={activeOnlineRoom}
             onClearOnlineRoom={() => setActiveOnlineRoom(null)}
+            dailyGameCounts={dailyGameCounts}
+            gameKpiTarget={gameKpiTarget}
           />
         )}
 

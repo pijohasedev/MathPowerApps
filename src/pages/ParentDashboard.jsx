@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { 
   BarChart, Users, Settings, PlusCircle, Trash2, Edit, Save, X, List, Upload, Image as ImageIcon,
-  ChevronDown, ChevronUp, Info, RotateCcw, Gift, Clock
+  ChevronDown, ChevronUp, Info, RotateCcw, Gift, Clock, Gamepad2
 } from 'lucide-react';
 import { 
-  getProfiles, addProfile, deleteProfile, getQuestions, addQuestion, updateQuestion, deleteQuestion, updateProfile, getRedemptions, resetQuestionForProfiles, getParentPin, updateParentPin, getRewards, addReward, updateReward, deleteReward, getTelegramSettings, updateTelegramSettings, sendTelegramNotification, getPerformanceReport, getAiSettings, updateAiSettings, testAiConnection, getPendingReviews, updateReviewStatus, updatePoints, getLocalDateString
+  getProfiles, addProfile, deleteProfile, getQuestions, addQuestion, updateQuestion, deleteQuestion, updateProfile, getRedemptions, resetQuestionForProfiles, getParentPin, updateParentPin, getRewards, addReward, updateReward, deleteReward, getTelegramSettings, updateTelegramSettings, sendTelegramNotification, getPerformanceReport, getAiSettings, updateAiSettings, testAiConnection, getPendingReviews, updateReviewStatus, updatePoints, getLocalDateString, getGameKpiSettings, updateGameKpiSettings
 } from '../services/store';
+import { GAME_CARDS } from '../components/games/gameCatalog';
 import LatexRenderer from '../components/LatexRenderer';
 import PinPad from '../components/PinPad';
 import Papa from 'papaparse';
@@ -30,7 +31,13 @@ function ParentDashboard() {
   const [notifyRedeem, setNotifyRedeem] = useState(true);
   const [notifySifirAll, setNotifySifirAll] = useState(true);
   const [notifyLatihanAsas, setNotifyLatihanAsas] = useState(true);
+  const [notifyGameKpi, setNotifyGameKpi] = useState(true);
   const [telegramTestStatus, setTelegramTestStatus] = useState(null);
+
+  // Game KPI Settings & Detail Modal State
+  const [gameKpiTarget, setGameKpiTarget] = useState(5);
+  const [gameKpiSaveMsg, setGameKpiSaveMsg] = useState(null);
+  const [kpiDetailChild, setKpiDetailChild] = useState(null);
   
   // AI Settings State
   const [geminiApiKey, setGeminiApiKey] = useState('');
@@ -195,6 +202,11 @@ function ParentDashboard() {
     setNotifyRedeem(settings.notifyRedeem !== false);
     setNotifySifirAll(settings.notifySifirAll !== false);
     setNotifyLatihanAsas(settings.notifyLatihanAsas !== false);
+    setNotifyGameKpi(settings.notifyGameKpi !== false);
+  };
+  const loadGameKpiSettings = async () => {
+    const cfg = await getGameKpiSettings();
+    setGameKpiTarget(cfg.dailyTarget || 5);
   };
   const loadAiSettings = async () => {
     const settings = await getAiSettings();
@@ -214,6 +226,7 @@ function ParentDashboard() {
     loadParentPin();
     loadRewards();
     loadTelegramSettings();
+    loadGameKpiSettings();
     loadAiSettings();
     loadPendingReviews();
   }, [activeTab]);
@@ -222,13 +235,25 @@ function ParentDashboard() {
     const success = await updateTelegramSettings(telegramToken, telegramChatId, {
       notifyRedeem,
       notifySifirAll,
-      notifyLatihanAsas
+      notifyLatihanAsas,
+      notifyGameKpi
     });
     if (success) {
       setTelegramTestStatus({ type: 'success', msg: 'Tetapan Telegram berjaya disimpan!' });
       setTimeout(() => setTelegramTestStatus(null), 3000);
     } else {
       setTelegramTestStatus({ type: 'error', msg: 'Gagal menyimpan tetapan.' });
+    }
+  };
+
+  const handleSaveGameKpi = async () => {
+    const saved = await updateGameKpiSettings(gameKpiTarget);
+    if (saved !== null) {
+      setGameKpiTarget(saved);
+      setGameKpiSaveMsg({ type: 'success', msg: `Sasaran KPI permainan harian ditetapkan kepada ${saved} / 18 permainan!` });
+      setTimeout(() => setGameKpiSaveMsg(null), 3500);
+    } else {
+      setGameKpiSaveMsg({ type: 'error', msg: 'Gagal menyimpan sasaran KPI permainan.' });
     }
   };
 
@@ -1233,6 +1258,7 @@ function ParentDashboard() {
                           <th className="p-4 table-header text-center">Nama</th>
                           <th className="p-4 table-header text-center">Tahap</th>
                           <th className="p-4 table-header text-center">Latihan Asas Harian</th>
+                          <th className="p-4 table-header text-center">KPI Permainan Harian</th>
                           <th className="p-4 table-header text-center">Masa Sesi<br/><span className="text-[10px] font-normal text-muted">(Harian | Mingguan | Bulanan)</span></th>
                           <th className="p-4 table-header text-center">Log Masuk Akhir</th>
                           <th className="p-4 table-header text-center">Mata</th>
@@ -1244,6 +1270,9 @@ function ParentDashboard() {
                           const todayDate = getLocalDateString();
                           const la = p.dailyLatihanAsas;
                           const laDone = la && la.date === todayDate && la.completed;
+                          const dgCounts = (p.dailyGames && p.dailyGames.date === todayDate) ? (p.dailyGames.counts || {}) : {};
+                          const distinctGamesToday = GAME_CARDS.filter((g) => (dgCounts[g.id] || 0) > 0).length;
+                          const kpiMet = distinctGamesToday >= gameKpiTarget;
 
                           return (
                             <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
@@ -1259,6 +1288,21 @@ function ParentDashboard() {
                                     ⏳ Belum Siap
                                   </span>
                                 )}
+                              </td>
+                              <td className="p-4 text-center align-middle">
+                                <div className="flex flex-col items-center gap-1">
+                                  <span className={`text-xs font-extrabold px-3 py-1 rounded-full inline-flex items-center gap-1 ${kpiMet ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700'}`}>
+                                    {kpiMet ? '✅' : '🎯'} {distinctGamesToday} / {gameKpiTarget} (18 jumlah)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="text-xs font-bold text-indigo-600 underline hover:text-indigo-800"
+                                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                                    onClick={() => setKpiDetailChild(p)}
+                                  >
+                                    Lihat 18 Permainan
+                                  </button>
+                                </div>
                               </td>
                               <td className="p-4 text-center align-middle">
                                 <div className="flex justify-center gap-2 text-[11px] font-bold">
@@ -1281,6 +1325,81 @@ function ParentDashboard() {
               )}
             </div>
             
+            {kpiDetailChild && (() => {
+              const todayDate = getLocalDateString();
+              const counts = (kpiDetailChild.dailyGames && kpiDetailChild.dailyGames.date === todayDate) ? (kpiDetailChild.dailyGames.counts || {}) : {};
+              const doneCount = GAME_CARDS.filter((g) => (counts[g.id] || 0) > 0).length;
+              return (
+                <div
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    backdropFilter: 'blur(4px)',
+                    zIndex: 9999,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '1rem',
+                  }}
+                  onClick={() => setKpiDetailChild(null)}
+                >
+                  <div
+                    className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-2xl w-full p-6"
+                    style={{ maxHeight: '85vh', overflowY: 'auto' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex justify-between items-center mb-4">
+                      <div>
+                        <h3 className="text-primary m-0 flex items-center gap-2">
+                          <Gamepad2 size={22} /> Rekod Permainan Hari Ini: {kpiDetailChild.name}
+                        </h3>
+                        <p className="text-muted text-sm m-0">
+                          Tarikh: {todayDate} • Selesai {doneCount} / {GAME_CARDS.length} permainan (Sasaran KPI: {gameKpiTarget})
+                        </p>
+                      </div>
+                      <button type="button" className="btn btn-outline" style={{ padding: '0.4rem 0.8rem' }} onClick={() => setKpiDetailChild(null)}>
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.6rem' }}>
+                      {GAME_CARDS.map((g) => {
+                        const c = counts[g.id] || 0;
+                        const done = c > 0;
+                        return (
+                          <div
+                            key={g.id}
+                            style={{
+                              padding: '0.65rem 0.85rem',
+                              borderRadius: '0.75rem',
+                              border: `1.5px solid ${done ? '#6ee7b7' : '#e2e8f0'}`,
+                              background: done ? '#ecfdf5' : '#f8fafc',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '0.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                              <span style={{ fontSize: '1.2rem' }}>{g.emoji}</span>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.title}</div>
+                                <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{g.badge}</div>
+                              </div>
+                            </div>
+                            <span style={{ fontWeight: 800, fontSize: '0.78rem', color: done ? '#059669' : '#d97706', whiteSpace: 'nowrap' }}>
+                              {done ? `✅ ${c}x` : '⏳ Belum'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="mt-8">
               <h3>Sejarah Penebusan Masa 🎮</h3>
               {redemptions.length === 0 ? (
@@ -2379,6 +2498,16 @@ function ParentDashboard() {
                       />
                       <span className="text-sm text-gray-700 font-medium">🎯 Latihan Asas Matematik Harian (20 Soalan)</span>
                     </label>
+
+                    <label className="flex items-center gap-3 cursor-pointer select-none">
+                      <input 
+                        type="checkbox" 
+                        checked={notifyGameKpi} 
+                        onChange={(e) => setNotifyGameKpi(e.target.checked)}
+                        className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                      />
+                      <span className="text-sm text-gray-700 font-medium">🎮 KPI Permainan Minda Harian Tercapai</span>
+                    </label>
                   </div>
                 </div>
                 
@@ -2396,6 +2525,52 @@ function ParentDashboard() {
                 </div>
               </div>
               
+              {/* Game KPI Daily Target Settings */}
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h3 className="mb-2 flex items-center gap-2">
+                  <Gamepad2 size={22} className="text-primary" /> Sasaran KPI Permainan Harian
+                </h3>
+                <p className="text-muted text-sm mb-4">
+                  Tetapkan bilangan minimum permainan berbeza (daripada 18 permainan) yang perlu dimainkan anak setiap hari untuk mencapai KPI harian.
+                </p>
+
+                <div className="flex gap-2 mb-4" style={{ flexWrap: 'wrap' }}>
+                  {[3, 5, 8, 12, 18].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`btn ${gameKpiTarget === preset ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ padding: '0.4rem 0.9rem', fontSize: '0.85rem' }}
+                      onClick={() => setGameKpiTarget(preset)}
+                    >
+                      {preset === 18 ? '18 (Semua)' : `${preset} Permainan`}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label">Atau masukkan sasaran tersuai (1 – 18):</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="18"
+                    className="input-field"
+                    value={gameKpiTarget}
+                    onChange={(e) => setGameKpiTarget(e.target.value)}
+                  />
+                </div>
+
+                {gameKpiSaveMsg && (
+                  <div className={`p-3 mb-4 rounded-lg text-sm ${gameKpiSaveMsg.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                    {gameKpiSaveMsg.msg}
+                  </div>
+                )}
+
+                <button type="button" className="btn btn-primary w-full" onClick={handleSaveGameKpi}>
+                  Simpan Sasaran KPI
+                </button>
+              </div>
+
               {/* AI Settings */}
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h3 className="mb-2">Integrasi AI (Semakan Jawapan Automatik)</h3>
