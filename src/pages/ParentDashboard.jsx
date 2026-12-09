@@ -4,7 +4,7 @@ import {
   ChevronDown, ChevronUp, Info, RotateCcw, Gift, Clock
 } from 'lucide-react';
 import { 
-  getProfiles, addProfile, deleteProfile, getQuestions, addQuestion, updateQuestion, deleteQuestion, updateProfile, getRedemptions, resetQuestionForProfiles, getParentPin, updateParentPin, getRewards, addReward, updateReward, deleteReward, getTelegramSettings, updateTelegramSettings, sendTelegramNotification, getPerformanceReport, getAiSettings, updateAiSettings, testAiConnection, getPendingReviews, updateReviewStatus, updatePoints
+  getProfiles, addProfile, deleteProfile, getQuestions, addQuestion, updateQuestion, deleteQuestion, updateProfile, getRedemptions, resetQuestionForProfiles, getParentPin, updateParentPin, getRewards, addReward, updateReward, deleteReward, getTelegramSettings, updateTelegramSettings, sendTelegramNotification, getPerformanceReport, getAiSettings, updateAiSettings, testAiConnection, getPendingReviews, updateReviewStatus, updatePoints, getLocalDateString
 } from '../services/store';
 import LatexRenderer from '../components/LatexRenderer';
 import PinPad from '../components/PinPad';
@@ -248,7 +248,12 @@ function ParentDashboard() {
   };
 
   const handleTestAi = async () => {
-    if (!geminiApiKey || !geminiApiKey.trim()) {
+    if (aiProvider === 'custom' && (!aiCustomBaseUrl || !aiCustomBaseUrl.trim())) {
+      setAiTestStatus({ type: 'error', msg: 'Sila masukkan Custom Base URL terlebih dahulu sebelum menguji sambungan.' });
+      setTimeout(() => setAiTestStatus(null), 5000);
+      return;
+    }
+    if (aiProvider !== 'custom' && (!geminiApiKey || !geminiApiKey.trim())) {
       setAiTestStatus({ type: 'error', msg: 'Sila masukkan Kunci API (API Key) terlebih dahulu sebelum menguji sambungan.' });
       setTimeout(() => setAiTestStatus(null), 5000);
       return;
@@ -934,7 +939,7 @@ function ParentDashboard() {
         
         {/* REVIEW TAB */}
         {activeTab === 'review' && (
-          <div className="fade-in">
+          <div className="animate-fade-in">
             <div className="flex justify-between items-center mb-6">
               <h2>Semakan Jawapan Subjektif</h2>
             </div>
@@ -1236,7 +1241,7 @@ function ParentDashboard() {
                       <tbody style={{ borderTop: '1px solid #f1f5f9' }}>
                         {profiles.map(p => {
                           const stats = calculateTimeStats(p);
-                          const todayDate = new Date().toISOString().split('T')[0];
+                          const todayDate = getLocalDateString();
                           const la = p.dailyLatihanAsas;
                           const laDone = la && la.date === todayDate && la.completed;
 

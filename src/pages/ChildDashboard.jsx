@@ -1,14 +1,21 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-hooks/purity */
 import React, { useState, useEffect, useRef } from 'react';
-import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, sendTelegramNotification, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
+import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, getLocalDateString, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
 import LatexRenderer from '../components/LatexRenderer';
 import { createPortal } from 'react-dom';
 import '../calculator.css';
 import PinPad from '../components/PinPad';
 import ScientificCalculator from '../components/Calculator';
-import { LogOut, LayoutGrid, Brain, Gift as GiftIcon, Calculator, Hash, Medal, ChevronLeft, BookOpen, CheckCircle, XCircle, Award } from 'lucide-react';
+import { LogOut, LayoutGrid, Brain, Gift as GiftIcon, Calculator, Hash, Medal, ChevronLeft, BookOpen, CheckCircle, XCircle, Award, Gamepad2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { generateDailyAsasQuestions } from '../utils/latihanAsasGenerator';
+import PermainanMatematikHub from '../components/games/PermainanMatematikHub';
+import {
+  setChildPresence,
+  subscribeOnlineProfiles,
+  subscribeIncomingInvites,
+  respondToInvite,
+} from '../services/multiplayer';
 
 const normalizeAnswer = (ans) => {
   if (!ans) return "";
@@ -92,6 +99,11 @@ function ChildDashboard() {
 
   const [showCalculator, setShowCalculator] = useState(false);
 
+  // Multiplayer Presence & Invites State
+  const [onlineProfiles, setOnlineProfiles] = useState([]);
+  const [incomingInvites, setIncomingInvites] = useState([]);
+  const [activeOnlineRoom, setActiveOnlineRoom] = useState(null);
+
   useEffect(() => {
     const fetchData = async () => {
       setProfiles(await getProfiles());
@@ -121,6 +133,43 @@ function ChildDashboard() {
       if (sessionInterval) clearInterval(sessionInterval);
     };
   }, [currentChild]);
+
+  // Online Presence & Realtime Game Invites Effect
+  useEffect(() => {
+    const childId = currentChild?.id;
+    if (!childId) return undefined;
+
+    setChildPresence(childId, true);
+    const heartbeat = setInterval(() => {
+      setChildPresence(childId, true);
+    }, 25000);
+
+    const unsubOnline = subscribeOnlineProfiles(childId, setOnlineProfiles);
+    const unsubInvites = subscribeIncomingInvites(childId, setIncomingInvites);
+
+    const handlePageHide = () => {
+      setChildPresence(childId, false);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      clearInterval(heartbeat);
+      unsubOnline();
+      unsubInvites();
+      window.removeEventListener('pagehide', handlePageHide);
+      setChildPresence(childId, false);
+    };
+  }, [currentChild?.id]);
+
+  const handleAcceptInvite = async (invite) => {
+    await respondToInvite(invite.id, true);
+    setActiveOnlineRoom({ roomId: invite.id, gameType: invite.gameType });
+    setActiveTab('permainan');
+  };
+
+  const handleDeclineInvite = async (invite) => {
+    await respondToInvite(invite.id, false);
+  };
 
   const handleTopicSelect = (topic) => {
     setSelectedTopic(topic);
@@ -210,8 +259,9 @@ function ChildDashboard() {
        } else {
          const settings = await getAiSettings();
          const apiKey = settings?.apiKey;
+         const hasCustomEndpoint = settings?.provider === 'custom' && Boolean(settings?.customBaseUrl?.trim());
          
-         if (apiKey) {
+         if (apiKey || hasCustomEndpoint) {
            setFeedback({ isLoading: true, message: 'AI sedang menyemak jawapan anda... 🤖' });
            const aiResult = await evaluateWithGemini(currentQ.soalan, finalAnswer, currentQ.jawapan, settings);
            if (aiResult) {
@@ -333,7 +383,7 @@ function ChildDashboard() {
     if (parseInt(finalAnswer) === currentQ.answer) {
       if (sifirIndex === sifirQuestions.length - 1) {
         const points = 2;
-        const todayDate = new Date().toISOString().split('T')[0];
+        const todayDate = getLocalDateString();
         const allSifirs = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
         const prevCompleted = (currentChild.dailySifir && currentChild.dailySifir.date === todayDate)
           ? (currentChild.dailySifir.completed || [])
@@ -346,7 +396,7 @@ function ChildDashboard() {
 
            const isAllCompletedNow = allSifirs.every(num => res.dailySifir?.completed?.includes(num));
            if (isAllCompletedNow && !wasAllCompletedBefore) {
-             notifyTelegramAllSifirCompleted(currentChild.name, res.newPoints);
+             await notifyTelegramAllSifirCompleted(currentChild.name, res.newPoints);
            }
         }
         setFeedback({ isCorrect: true, message: `Tahniah! Anda siapkan Sifir ${selectedSifir} & dapat +${points} mata! 🎉` });
@@ -378,7 +428,7 @@ function ChildDashboard() {
   };
 
   const startLatihanAsas = () => {
-    const todayDate = new Date().toISOString().split('T')[0];
+    const todayDate = getLocalDateString();
     const qs = generateDailyAsasQuestions(todayDate, currentChild?.id || '');
     setLatihanQuestions(qs);
     setLatihanIndex(0);
@@ -430,20 +480,21 @@ function ChildDashboard() {
           if (res) {
             setCurrentChild({ ...currentChild, points: res.newPoints, dailyLatihanAsas: res.dailyLatihanAsas });
           }
-          setLatihanFinished(true);
-          confetti({
-            particleCount: 200, spread: 90, origin: { y: 0.6 },
-            colors: ['#6366f1', '#ec4899', '#10b981', '#f59e0b']
-          });
 
-          // Hantar notifikasi Telegram Latihan Asas Harian
-          notifyTelegramLatihanAsasCompleted(
+          // Hantar dan tunggu notifikasi Telegram sebelum skrin tamat dipaparkan
+          await notifyTelegramLatihanAsasCompleted(
             currentChild.name,
             newScore,
             20,
             pointsToReward,
             res ? res.newPoints : (currentChild.points + pointsToReward)
           );
+
+          setLatihanFinished(true);
+          confetti({
+            particleCount: 200, spread: 90, origin: { y: 0.6 },
+            colors: ['#6366f1', '#ec4899', '#10b981', '#f59e0b']
+          });
         } else {
           setLatihanIndex(prev => prev + 1);
         }
@@ -458,6 +509,20 @@ function ChildDashboard() {
     }
   };
 
+  const handleGameRewardPoints = async (pointsToAdd) => {
+    if (!currentChild || !pointsToAdd) return;
+    const res = await updatePoints(currentChild.id, pointsToAdd);
+    if (res && typeof res.newPoints === 'number') {
+      setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints } : prev));
+    }
+    confetti({
+      particleCount: 120,
+      spread: 75,
+      origin: { y: 0.65 },
+      colors: ['#6366f1', '#ec4899', '#10b981', '#f59e0b'],
+    });
+  };
+
   const handleRedeemPoints = async (cost, time) => {
     if (currentChild.points >= cost) {
       const newPoints = await deductPoints(currentChild.id, cost);
@@ -467,8 +532,8 @@ function ChildDashboard() {
         await addRedemption(currentChild.id, currentChild.name, { masa: time, kos: cost });
         setRedeemMessage({ success: true, text: `Berjaya! Anda telah menebus ${time}. Sila beritahu ibu/bapa anda untuk buka game! 🎮` });
         
-        // Hantar notifikasi Telegram secara senyap di belakang tabir
-        notifyTelegramRedemption(currentChild.name, time, cost);
+        // Hantar notifikasi Telegram secara boleh harap sebelum makluman selesai
+        await notifyTelegramRedemption(currentChild.name, time, cost);
       } else {
         setRedeemMessage({ success: false, text: 'Ralat semasa menolak mata.' });
       }
@@ -552,7 +617,7 @@ function ChildDashboard() {
   
 
   
-  const todayDate = new Date().toISOString().split('T')[0];
+  const todayDate = getLocalDateString();
   const completedSifirs = (currentChild.dailySifir && currentChild.dailySifir.date === todayDate) ? currentChild.dailySifir.completed : [];
 
   return (
@@ -584,13 +649,18 @@ function ChildDashboard() {
             </button>
           </li>
           <li>
+            <button onClick={() => setActiveTab('permainan')} className={`sidebar-link ${activeTab === 'permainan' ? 'active' : ''} w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg font-bold text-sm transition-all`}>
+              <Gamepad2 size={18} /> Permainan Matematik
+            </button>
+          </li>
+          <li>
             <button onClick={() => setActiveTab('rewards')} className={`sidebar-link ${activeTab === 'rewards' ? 'active' : ''} w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg font-bold text-sm transition-all`}>
               <GiftIcon size={18} /> Tebus Hadiah
             </button>
           </li>
         </ul>
         <div style={{ marginTop: 'auto', paddingTop: '2rem' }}>
-           <button className="btn btn-outline w-full flex items-center justify-center gap-2 text-sm text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300" onClick={() => {setCurrentChild(null); setQuestions([]);}}>
+           <button className="btn btn-outline w-full flex items-center justify-center gap-2 text-sm text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300" onClick={async () => { const prevId = currentChild?.id; setActiveOnlineRoom(null); setOnlineProfiles([]); setIncomingInvites([]); setCurrentChild(null); setQuestions([]); if (prevId) await setChildPresence(prevId, false); setProfiles(await getProfiles()); }}>
              <LogOut size={16} /> Tukar Profil
            </button>
         </div>
@@ -599,6 +669,70 @@ function ChildDashboard() {
       {/* Main Content Area */}
       <div className="glass-panel w-full relative overflow-hidden" style={{ minHeight: '600px' }}>
         
+        {/* INCOMING MULTIPLAYER GAME INVITE BANNER */}
+        {incomingInvites.length > 0 && (
+          <div className="mb-4 flex flex-col gap-2">
+            {incomingInvites.map((inv) => {
+              const gameLabel =
+                inv.gameType === 'nim'
+                  ? 'Strategi Nim'
+                  : inv.gameType === 'connect3'
+                  ? 'First Connect Three (+/−)'
+                  : 'Square It (Pythagoras)';
+              return (
+                <div
+                  key={inv.id}
+                  className="animate-fade-in"
+                  style={{
+                    background: 'linear-gradient(135deg, #eef2ff 0%, #fdf2f8 100%)',
+                    border: '2px solid #818cf8',
+                    borderRadius: '1rem',
+                    padding: '0.85rem 1.15rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.92rem' }}>
+                    📩 <strong style={{ color: '#4f46e5' }}>{inv.hostName}</strong> menjemput anda bermain <strong>{gameLabel}</strong>!
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ padding: '0.4rem 0.95rem', fontSize: '0.84rem' }}
+                      onClick={() => handleAcceptInvite(inv)}
+                    >
+                      ✅ Terima & Main
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.4rem 0.9rem', fontSize: '0.84rem', borderColor: '#fca5a5', color: '#dc2626' }}
+                      onClick={() => handleDeclineInvite(inv)}
+                    >
+                      ✖ Tolak
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* PERMAINAN MATEMATIK TAB */}
+        {activeTab === 'permainan' && (
+          <PermainanMatematikHub
+            onRewardPoints={handleGameRewardPoints}
+            currentChild={currentChild}
+            onlineProfiles={onlineProfiles}
+            activeOnlineRoom={activeOnlineRoom}
+            onClearOnlineRoom={() => setActiveOnlineRoom(null)}
+          />
+        )}
+
         {/* REWARDS TAB */}
         {activeTab === 'rewards' && (
           <div className="animate-fade-in">
@@ -638,7 +772,7 @@ function ChildDashboard() {
         {activeTab === 'latihanAsas' && (
           <div className="animate-fade-in">
             {(() => {
-              const todayDate = new Date().toISOString().split('T')[0];
+              const todayDate = getLocalDateString();
               const dailyLa = currentChild?.dailyLatihanAsas;
               const hasDoneToday = dailyLa && dailyLa.date === todayDate && dailyLa.completed;
 

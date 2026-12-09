@@ -1,7 +1,69 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+/**
+ * Dev-only middleware that proxies OpenAI-compatible AI requests from localhost
+ * so custom endpoints work without browser CORS blocks or deployed Cloud Functions.
+ */
+function aiDevProxyPlugin() {
+  return {
+    name: 'ai-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use('/__ai-proxy', async (req, res) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: { message: 'Method not allowed' } }));
+          return;
+        }
+
+        try {
+          req.setEncoding('utf8');
+          let rawBody = '';
+          for await (const chunk of req) {
+            rawBody += chunk;
+          }
+          const body = JSON.parse(rawBody || '{}');
+          const { targetUrl, apiKey, model, messages, temperature = 0.1 } = body;
+
+          if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: { message: 'URL endpoint tidak sah. Mesti bermula dengan http:// atau https://.' } }));
+            return;
+          }
+
+          const headers = { 'Content-Type': 'application/json' };
+          if (apiKey && String(apiKey).trim()) {
+            headers['Authorization'] = `Bearer ${String(apiKey).trim()}`;
+          }
+
+          const payload = { messages, temperature };
+          if (model && String(model).trim()) {
+            payload.model = String(model).trim();
+          }
+
+          const upstream = await fetch(targetUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+          });
+
+          const rawText = await upstream.text();
+          res.statusCode = upstream.status;
+          res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json');
+          res.end(rawText);
+        } catch (err) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: { message: err?.message || 'Gagal menghubungi endpoint sasaran dari pelayan dev.' } }));
+        }
+      });
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), aiDevProxyPlugin()],
 })

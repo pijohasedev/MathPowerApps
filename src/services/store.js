@@ -133,6 +133,22 @@ export const updatePoints = async (childId, pointsToAdd, questionId = null) => {
   }
 };
 
+export const getLocalDateString = (date = new Date()) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kuala_Lumpur',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+};
+
 export const completeSifir = async (childId, sifirNumber, pointsToReward) => {
   try {
     const profileRef = doc(db, "profiles", childId);
@@ -143,7 +159,7 @@ export const completeSifir = async (childId, sifirNumber, pointsToReward) => {
       const currentPoints = data.points || 0;
       const newPoints = currentPoints + pointsToReward;
       
-      const todayDate = new Date().toISOString().split('T')[0];
+      const todayDate = getLocalDateString();
       let dailySifir = data.dailySifir || {};
       
       if (dailySifir.date !== todayDate) {
@@ -178,7 +194,7 @@ export const completeLatihanAsas = async (childId, score, totalQuestions, points
       const currentPoints = data.points || 0;
       const newPoints = currentPoints + pointsToReward;
       
-      const todayDate = new Date().toISOString().split('T')[0];
+      const todayDate = getLocalDateString();
       const dailyLatihanAsas = {
         date: todayDate,
         completed: true,
@@ -439,36 +455,52 @@ export const updateTelegramSettings = async (token, chatId, preferences = {}) =>
 
 const escapeMarkdown = (text) => {
   if (!text) return '';
-  return String(text).replace(/[_*`]/g, '');
+  return String(text).replace(/[_*`[\]]/g, '');
 };
 
-export const sendTelegramNotification = async (message) => {
+export const sendTelegramNotification = async (message, preloadedSettings = null) => {
   try {
-    const settings = await getTelegramSettings();
+    const settings = preloadedSettings || await getTelegramSettings();
     if (!settings || !settings.token || !settings.chatId) {
       console.log("Telegram not configured, skipping notification.");
       return false;
     }
 
     const url = `https://api.telegram.org/bot${settings.token}/sendMessage`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        chat_id: settings.chatId,
-        text: message,
-        parse_mode: 'Markdown'
-      }),
+    const payload = JSON.stringify({
+      chat_id: settings.chatId,
+      text: message,
+      parse_mode: 'Markdown'
     });
 
-    if (response.ok) {
-      return true;
-    } else {
-      console.error("Failed to send Telegram message", await response.text());
-      return false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: payload,
+          keepalive: true,
+        });
+
+        if (response.ok) {
+          return true;
+        }
+        const errText = await response.text().catch(() => '');
+        console.error(`Failed to send Telegram message (cubaan ${attempt + 1})`, response.status, errText);
+        if (response.status >= 400 && response.status < 500) {
+          return false;
+        }
+      } catch (err) {
+        console.error(`Error sending Telegram notification (cubaan ${attempt + 1}):`, err);
+      }
+
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+      }
     }
+    return false;
   } catch (error) {
     console.error("Error sending Telegram notification: ", error);
     return false;
@@ -498,7 +530,7 @@ export const notifyTelegramAllSifirCompleted = async (childName, totalPoints) =>
       `📅 *Tarikh & Masa:* ${dateStr}, ${timeStr}\n\n` +
       `Tahniah atas usaha gigih anak anda! Jangan lupa berikan pujian istimewa kepada mereka hari ini! 🌟👏`;
 
-    return await sendTelegramNotification(message);
+    return await sendTelegramNotification(message, settings);
   } catch (error) {
     console.error("Error sending All Sifir Telegram notification:", error);
     return false;
@@ -528,7 +560,7 @@ export const notifyTelegramLatihanAsasCompleted = async (childName, score, total
       `📅 *Tarikh & Masa:* ${dateStr}, ${timeStr}\n\n` +
       `Hebat! Konsistensi adalah kunci kejayaan. 🚀`;
 
-    return await sendTelegramNotification(message);
+    return await sendTelegramNotification(message, settings);
   } catch (error) {
     console.error("Error sending Latihan Asas Telegram notification:", error);
     return false;
@@ -543,8 +575,8 @@ export const notifyTelegramRedemption = async (childName, rewardTime, cost) => {
     }
 
     const name = escapeMarkdown(childName);
-    const message = `🎉 *Tahniah!*\n\nAnak anda, *${name}* baru sahaja menebus hadiah:\n🎁 *${rewardTime}*\n💰 Menggunakan *${cost} mata*.\n\nSila tunaikan permintaan mereka! 😉`;
-    return await sendTelegramNotification(message);
+    const message = `🎉 *Tahniah!*\n\nAnak anda, *${name}* baru sahaja menebus hadiah:\n🎁 *${escapeMarkdown(rewardTime)}*\n💰 Menggunakan *${cost} mata*.\n\nSila tunaikan permintaan mereka! 😉`;
+    return await sendTelegramNotification(message, settings);
   } catch (error) {
     console.error("Error sending redemption Telegram notification:", error);
     return false;
@@ -670,7 +702,109 @@ export const parseAiJsonResponse = (rawText) => {
   }
 };
 
-export const evaluateWithGemini = async (question, studentAnswer, answerKey, apiKeyOrSettings) => {
+const PROVIDER_URLS = {
+  tokenharbor: "https://tokenharbor.ai/v1/chat/completions",
+  opencode: "https://opencode.ai/zen/go/v1/chat/completions"
+};
+
+const normalizeChatCompletionsUrl = (baseUrl) => {
+  if (!baseUrl || !baseUrl.trim()) {
+    throw new Error("Custom Base URL diperlukan untuk pembekal Kustom.");
+  }
+  const cleanBase = baseUrl.trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(cleanBase)) {
+    throw new Error("Custom Base URL mesti bermula dengan http:// atau https://.");
+  }
+  return cleanBase.endsWith("/chat/completions") ? cleanBase : `${cleanBase}/chat/completions`;
+};
+
+const isLocalUrl = (url) => {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+};
+
+const extractHttpErrorMessage = async (response, fallbackLabel) => {
+  const rawText = await response.text().catch(() => "");
+  let errorMsg;
+  try {
+    const parsed = JSON.parse(rawText);
+    errorMsg = parsed?.error?.message || parsed?.message || "";
+  } catch {
+    errorMsg = rawText.trim().slice(0, 200);
+  }
+  return `${fallbackLabel} (${response.status}): ${errorMsg || response.statusText || 'Ralat tidak diketahui'}`;
+};
+
+const callChatCompletionsEndpoint = async ({ url, targetUrl, apiKey, model, prompt, label }) => {
+  const headers = { "Content-Type": "application/json" };
+  if (targetUrl) {
+    // Dev proxy expects targetUrl, apiKey, model, messages inside body
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        targetUrl,
+        apiKey,
+        model: (model || "").trim(),
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.1
+      })
+    });
+    if (!response.ok) {
+      throw new Error(await extractHttpErrorMessage(response, label));
+    }
+    return response.json();
+  }
+
+  if (apiKey) {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+  const body = {
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.1
+  };
+  if (model && model.trim()) {
+    body.model = model.trim();
+  }
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    throw new Error(await extractHttpErrorMessage(response, label));
+  }
+  return response.json();
+};
+
+const callViaCloudFunction = async ({ prompt, apiKey, provider, model, customBaseUrl }) => {
+  const functions = getFunctions(app);
+  const payload = { prompt, apiKey, provider, model, baseUrl: customBaseUrl };
+  const isNotFound = (err) =>
+    err?.code === "not-found" ||
+    err?.code === "functions/not-found" ||
+    err?.message?.toLowerCase().includes("not found");
+
+  for (const fnName of ["proxyAi", "proxyTokenHarbor", "proxyOpenCodeGo"]) {
+    try {
+      const fn = httpsCallable(functions, fnName);
+      const result = await fn(payload);
+      return result.data;
+    } catch (err) {
+      if (!isNotFound(err) || fnName === "proxyOpenCodeGo") {
+        throw err;
+      }
+    }
+  }
+};
+
+export const evaluateWithGemini = async (question, studentAnswer, answerKey, apiKeyOrSettings, options = {}) => {
+  const { throwOnError = false } = options;
+
   try {
     let apiKey = '';
     let provider = '';
@@ -687,7 +821,10 @@ export const evaluateWithGemini = async (question, studentAnswer, answerKey, api
     }
 
     const cleanApiKey = (apiKey || '').trim();
-    if (!cleanApiKey) {
+    if (!cleanApiKey && provider !== 'custom') {
+      if (throwOnError) {
+        throw new Error("Kunci API (API Key) diperlukan.");
+      }
       return null;
     }
 
@@ -720,6 +857,8 @@ Sila balas HANYA dalam format JSON yang sah seperti ini (tiada teks lain):
   "feedback": "Jawapan tepat dan jalan kerja jelas."
 }`;
 
+    let rawText = "";
+
     if (provider === "google") {
       // Panggilan terus ke Google Gemini
       const geminiModel = model || "gemini-1.5-flash";
@@ -734,92 +873,100 @@ Sila balas HANYA dalam format JSON yang sah seperti ini (tiada teks lain):
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(`Google API Error: ${response.status} - ${errorData?.error?.message || 'Unknown Error'}`);
+        throw new Error(await extractHttpErrorMessage(response, "Google API Error"));
       }
 
       const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      return parseAiJsonResponse(rawText);
+      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
     } else if (provider === "openrouter") {
       // Panggilan terus ke OpenRouter
       const routerModel = model || "google/gemini-1.5-flash";
-      const url = "https://openrouter.ai/api/v1/chat/completions";
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          "Authorization": `Bearer ${cleanApiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: routerModel,
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.1
-        })
+      const data = await callChatCompletionsEndpoint({
+        url: "https://openrouter.ai/api/v1/chat/completions",
+        apiKey: cleanApiKey,
+        model: routerModel,
+        prompt,
+        label: "OpenRouter Error"
       });
+      rawText = data?.choices?.[0]?.message?.content || "";
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(`OpenRouter Error: ${response.status} - ${errorData?.error?.message || 'Unknown Error'}`);
-      }
-
-      const data = await response.json();
-      const rawText = data?.choices?.[0]?.message?.content || "";
-      return parseAiJsonResponse(rawText);
-
-    } else {
-      // Token Harbor, OpenCode Go, atau Custom - gunakan Firebase Cloud Function Proxy untuk mengatasi CORS
-      const functions = getFunctions(app);
+    } else if (provider === "custom") {
+      const targetUrl = normalizeChatCompletionsUrl(customBaseUrl);
       let data;
-      try {
-        const proxyFunc = httpsCallable(functions, 'proxyAi');
-        const result = await proxyFunc({
-          prompt,
+
+      if (import.meta.env.DEV) {
+        // Di localhost dev, guna proksi Vite untuk atasi CORS & menyokong endpoint tempatan
+        data = await callChatCompletionsEndpoint({
+          url: "/__ai-proxy",
+          targetUrl,
           apiKey: cleanApiKey,
-          provider,
           model,
-          baseUrl: customBaseUrl
+          prompt,
+          label: "Custom Endpoint Error"
         });
-        data = result.data;
-      } catch (callErr) {
-        // Sandaran ke alias jika proxyAi belum dideploy
-        if (callErr.code === 'not-found' || callErr.message?.includes('not found')) {
-          const fallbackFunc = httpsCallable(functions, 'proxyTokenHarbor');
-          try {
-            const result = await fallbackFunc({
-              prompt,
-              apiKey: cleanApiKey,
-              provider,
-              model,
-              baseUrl: customBaseUrl
-            });
-            data = result.data;
-          } catch (fbErr) {
-            if (fbErr.code === 'not-found' || fbErr.message?.includes('not found')) {
-              const legacyFunc = httpsCallable(functions, 'proxyOpenCodeGo');
-              const result = await legacyFunc({
-                prompt,
-                apiKey: cleanApiKey,
-                provider,
-                model,
-                baseUrl: customBaseUrl
-              });
-              data = result.data;
-            } else {
-              throw fbErr;
+      } else {
+        try {
+          // Di produksi, cuba panggilan terus terlebih dahulu (untuk endpoint yang menyokong CORS)
+          data = await callChatCompletionsEndpoint({
+            url: targetUrl,
+            apiKey: cleanApiKey,
+            model,
+            prompt,
+            label: "Custom Endpoint Error"
+          });
+        } catch (directErr) {
+          // Jika panggilan terus disekat rangkaian/CORS dan URL bukan tempatan, cuba Cloud Function proxyAi
+          const isNetworkOrCors = directErr instanceof TypeError;
+          if (isNetworkOrCors && !isLocalUrl(targetUrl) && cleanApiKey) {
+            try {
+              data = await callViaCloudFunction({ prompt, apiKey: cleanApiKey, provider, model, customBaseUrl });
+            } catch (proxyErr) {
+              throw new Error(`Panggilan terus disekat CORS/rangkaian (${directErr.message}) dan Cloud Function gagal (${proxyErr.message}).`, { cause: proxyErr });
             }
+          } else {
+            throw directErr;
           }
-        } else {
-          throw callErr;
         }
       }
 
-      const rawText = data?.choices?.[0]?.message?.content || "";
-      return parseAiJsonResponse(rawText);
+      rawText = data?.choices?.[0]?.message?.content || "";
+
+    } else {
+      // Token Harbor atau OpenCode Go: cuba Cloud Function, dan di localhost dev sandarkan ke proksi Vite jika belum dideploy
+      let data;
+      try {
+        data = await callViaCloudFunction({ prompt, apiKey: cleanApiKey, provider, model, customBaseUrl });
+      } catch (cloudErr) {
+        const fallbackTarget = PROVIDER_URLS[provider] || PROVIDER_URLS.tokenharbor;
+        if (import.meta.env.DEV && fallbackTarget) {
+          data = await callChatCompletionsEndpoint({
+            url: "/__ai-proxy",
+            targetUrl: fallbackTarget,
+            apiKey: cleanApiKey,
+            model,
+            prompt,
+            label: `${provider} Error`
+          });
+        } else {
+          throw cloudErr;
+        }
+      }
+
+      rawText = data?.choices?.[0]?.message?.content || "";
     }
+
+    const parsed = parseAiJsonResponse(rawText);
+    if (!parsed && throwOnError) {
+      const preview = rawText ? rawText.trim().slice(0, 140) : "(kosong)";
+      throw new Error(`Respons AI bukan format JSON yang sah. Output diterima: ${preview}`);
+    }
+    return parsed;
   } catch (error) {
     console.error("Error evaluating with AI:", error);
+    if (throwOnError) {
+      throw error;
+    }
     if (error.code === 'functions/not-found') {
       return { isCorrect: false, score: 0, feedback: "Fungsi Cloud Function 'proxyAi' belum dideploy ke Firebase. Sila jalankan 'firebase deploy --only functions'." };
     }
@@ -839,11 +986,11 @@ export const testAiConnection = async (settings) => {
     const testQuestion = "Apakah hasil tambah 2 + 2?";
     const studentAnswer = "4";
     const answerKey = "4";
-    const res = await evaluateWithGemini(testQuestion, studentAnswer, answerKey, settings);
+    const res = await evaluateWithGemini(testQuestion, studentAnswer, answerKey, settings, { throwOnError: true });
     if (res && res.feedback) {
       return { success: true, message: `Sambungan berjaya! Respons AI: "${res.feedback}" (Skor: ${res.score}/10)` };
     }
-    return { success: false, message: "AI tidak mengembalikan maklum balas yang sah. Sila semak kunci API atau pastikan Cloud Function telah dideploy." };
+    return { success: false, message: "AI tidak mengembalikan maklum balas yang sah." };
   } catch (error) {
     return { success: false, message: `Ralat sambungan: ${error.message || 'Ralat tidak diketahui'}` };
   }
