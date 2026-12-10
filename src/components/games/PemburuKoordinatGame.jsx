@@ -126,7 +126,7 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
             </span>
             {!isRoundEnded && (
               <span className="game-badge game-badge-emerald">
-                Ganjaran Menang: +2 🌟
+                Ganjaran: +10 🌟 (Ulangan +2)
               </span>
             )}
           </div>
@@ -151,7 +151,7 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
                 : 'Setiap imbasan melukis bulatan radar (jejari² = d² = Δx² + Δy²). Harta karun terletak di titik persilangan bulatan-bulatan radar tersebut!'}
             </div>
             <div>
-              3. Berjaya menemui harta karun sebelum cubaan tamat memberi <strong>+2 🌟</strong>.
+              3. Berjaya menemui harta karun sebelum cubaan tamat memberi <strong>+10 🌟</strong> (kali pertama hari ini) atau <strong>+2 🌟</strong> (ulangan).
             </div>
           </div>
         )}

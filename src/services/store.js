@@ -2,13 +2,13 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, getDoc, query, 
 import { db, app } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import {
-  GAME_WIN_CREDIT,
+  FIRST_PLAY_GAME_CREDIT,
   REPLAY_GAME_CREDIT,
   normalizeDailyGames as normalizeDailyGamesForDate,
   computeGameReward,
 } from "../utils/dailyGameScoring";
 
-export { GAME_WIN_CREDIT, REPLAY_GAME_CREDIT, computeGameReward };
+export { FIRST_PLAY_GAME_CREDIT, REPLAY_GAME_CREDIT, computeGameReward };
 
 // --- QUESTIONS ---
 export const getQuestions = async () => {
@@ -271,7 +271,7 @@ export const recordGamePlay = async (childId, gameId, pointsToReward) => {
 
       const prevCount = gameId ? (dailyGames.counts[gameId] || 0) : 0;
       const isReplay = Boolean(gameId && prevCount > 0);
-      const awardedPoints = computeGameReward(pointsToReward);
+      const awardedPoints = computeGameReward(pointsToReward, isReplay);
       const newPoints = currentPoints + awardedPoints;
 
       const nextCounts = { ...dailyGames.counts };

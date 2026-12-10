@@ -531,7 +531,7 @@ export default function ConnectThreeGame({
               {onlineState.winner === 'draw'
                 ? 'Seri! Semua petak telah penuh.'
                 : onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya sambung 3 sebaris! (+${onlineReward ?? 2} mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya sambung 3 sebaris! (+${onlineReward ?? 10} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} berjaya sambung 3 sebaris!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>

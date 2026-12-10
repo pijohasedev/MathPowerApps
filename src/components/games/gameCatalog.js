@@ -16,7 +16,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-indigo',
     categories: ['nombor'],
     desc: 'Tambah udara panas (+) atau buang beg pasir (−(−x)) untuk mendarat tepat di aras sasaran tanpa silap tanda.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'ajaib',
@@ -26,7 +26,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-indigo',
     categories: ['nombor', 'kritis'],
     desc: 'Lengkapkan grid 3×3 menggunakan integer positif & negatif supaya setiap baris, lajur, dan pepenjuru berjumlah sama.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'connect3',
@@ -36,7 +36,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-indigo',
     categories: ['nombor', 'kritis'],
     desc: 'Pilih pasangan integer bertanda + / − untuk menanda hasil di papan grid (Lawan AI, 2 Pemain, atau Profil Online!).',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'sasaran24',
@@ -46,7 +46,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-indigo',
     categories: ['nombor', 'kritis'],
     desc: 'Bermula dengan Tahap Senang (pilih operasi sahaja, termasuk integer negatif), Sederhana, hingga Countdown 60s.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'penimbang',
@@ -56,7 +56,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-pink',
     categories: ['algebra', 'kritis'],
     desc: 'Cari nilai berat setiap bentuk geometri supaya semua palang penimbang seimbang secara visual.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'arithmagon',
@@ -66,7 +66,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-pink',
     categories: ['algebra', 'kritis'],
     desc: 'Deduksi ungkapan algebra (atau nilai integer) pada bucu segi tiga berdasarkan hasil tambah setiap sisi.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'songsang',
@@ -76,7 +76,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-pink',
     categories: ['algebra'],
     desc: 'Bina laluan songsang dari kanan ke kiri (tukar +↔−, ×↔÷) untuk menyelesaikan persamaan linear langkah demi langkah.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'imbangan',
@@ -86,7 +86,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-pink',
     categories: ['algebra', 'kritis'],
     desc: 'Seimbangkan Kiri dan Kanan persamaan (cth. 2x − 3 = 5) dengan mengenakan + / − / × / ÷ pada kedua-dua belah hingga tinggal x!',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'laser',
@@ -96,7 +96,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-emerald',
     categories: ['koordinat', 'algebra'],
     desc: 'Laraskan kecerunan (m) dan pintasan-y (c) pada Satah Cartes supaya garis lurus menembusi kedua-dua sasaran.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'harta',
@@ -106,7 +106,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-emerald',
     categories: ['koordinat', 'kritis'],
     desc: 'Cari koordinat tersembunyi (x, y) dalam 10 cubaan menggunakan petunjuk arah atau bulatan radar d².',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'rantai',
@@ -116,7 +116,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-amber',
     categories: ['pythagoras', 'kritis'],
     desc: 'Selesaikan hipotenus segi tiga pertama untuk menyambung dan membuka jambatan segi tiga seterusnya menggunakan tripel bulat.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'akas',
@@ -126,7 +126,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-amber',
     categories: ['pythagoras'],
     desc: 'Bandingkan luas petak a² + b² dengan c² untuk mengelas sama ada 3 sisi membentuk sudut tegak, tirus, atau cakah.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'tripel',
@@ -136,7 +136,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-amber',
     categories: ['pythagoras', 'kritis'],
     desc: 'Cari dan pilih 3 kad nombor yang memenuhi rumus a² + b² = c² daripada longgokan kad rawak.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'squareit',
@@ -146,7 +146,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-amber',
     categories: ['pythagoras', 'koordinat', 'kritis'],
     desc: 'Bina segi empat sama condong menggunakan Δx, Δy & Teorem Pythagoras (Lawan AI, 2 Pemain, atau Profil Online!).',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'jarak',
@@ -156,7 +156,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-amber',
     categories: ['pythagoras', 'koordinat'],
     desc: 'Bina segi tiga bersudut tegak antara dua koordinat A dan B untuk mengira jarak terpendek (c = √(a² + b²)).',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'kenken',
@@ -166,7 +166,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-purple',
     categories: ['kritis'],
     desc: 'Isi grid nombor tanpa ulangan baris/lajur sambil menepati sasaran operasi bagi setiap blok bersempadan tebal.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'hanoi',
@@ -176,7 +176,7 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-purple',
     categories: ['kritis'],
     desc: 'Pindahkan susunan cakera ke Tiang C dalam langkah minimum (2ⁿ − 1) tanpa menindih cakera kecil.',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
   {
     id: 'nim',
@@ -186,6 +186,6 @@ export const GAME_CARDS = [
     badgeClass: 'game-badge-purple',
     categories: ['kritis'],
     desc: 'Ambil 1, 2, atau 3 batu setiap giliran dan temui rahsia gandaan 4 (Lawan AI, 2 Pemain, atau Profil Online!).',
-    reward: '+2 🌟',
+    reward: '+10 🌟',
   },
 ];

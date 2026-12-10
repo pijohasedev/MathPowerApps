@@ -387,7 +387,7 @@ export default function NimGame({
           <div className={`game-feedback ${onlineState.winner === myRole ? 'success' : 'error'}`}>
             <span>
               {onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda menang perlawanan online! (+${onlineReward ?? 2} mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda menang perlawanan online! (+${onlineReward ?? 10} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} mengambil batu terakhir dan menang!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>
