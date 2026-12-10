@@ -116,12 +116,12 @@ export default function AkasPythagorasGame({ onBack, onWin }) {
     if (isCorrect) {
       setSolvedCount((cnt) => cnt + 1);
       const base = mode === 'lanjutan' ? 10 : 6;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, 'Penguji Akas Pythagoras') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Betul! ${explanation}. (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Penguji Akas Pythagoras');
     } else {
       const actualLabel =
         puzzle.kind === 'tegak'

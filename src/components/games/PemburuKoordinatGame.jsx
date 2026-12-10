@@ -67,12 +67,12 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
     if (gx === treasure.x && gy === treasure.y) {
       setFound(true);
       setWins((w) => w + 1);
-      const reward = rewardTable[nextGuesses.length - 1];
+      const fullReward = rewardTable[nextGuesses.length - 1];
+      const reward = onWin?.(fullReward, 'Pemburu Harta Karun') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Jumpa! Harta karun di (${treasure.x}, ${treasure.y}) ditemui pada cubaan ke-${nextGuesses.length}/${MAX_TRIES}! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Pemburu Harta Karun');
     } else if (nextGuesses.length >= MAX_TRIES) {
       setOutOfTries(true);
       setStatus({

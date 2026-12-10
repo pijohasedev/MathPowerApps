@@ -1,6 +1,13 @@
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, getDoc, query, orderBy, setDoc } from "firebase/firestore"; 
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, getDoc, query, orderBy, setDoc, runTransaction } from "firebase/firestore"; 
 import { db, app } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
+import {
+  REPLAY_GAME_CREDIT,
+  normalizeDailyGames as normalizeDailyGamesForDate,
+  computeGameReward,
+} from "../utils/dailyGameScoring";
+
+export { REPLAY_GAME_CREDIT, computeGameReward };
 
 // --- QUESTIONS ---
 export const getQuestions = async () => {
@@ -246,40 +253,50 @@ export const updateGameKpiSettings = async (dailyTarget) => {
   }
 };
 
+export const normalizeDailyGames = (dailyGames, todayDate = getLocalDateString()) =>
+  normalizeDailyGamesForDate(dailyGames, todayDate);
+
 export const recordGamePlay = async (childId, gameId, pointsToReward) => {
   try {
     const profileRef = doc(db, "profiles", childId);
-    const profileSnap = await getDoc(profileRef);
+    const result = await runTransaction(db, async (transaction) => {
+      const profileSnap = await transaction.get(profileRef);
+      if (!profileSnap.exists()) return null;
 
-    if (profileSnap.exists()) {
       const data = profileSnap.data();
       const currentPoints = data.points || 0;
-      const newPoints = currentPoints + (pointsToReward || 0);
-
       const todayDate = getLocalDateString();
-      let dailyGames = data.dailyGames || {};
-      if (dailyGames.date !== todayDate) {
-        dailyGames = { date: todayDate, counts: {}, kpiNotified: false };
-      }
-      const nextCounts = { ...(dailyGames.counts || {}) };
+      const dailyGames = normalizeDailyGames(data.dailyGames, todayDate);
+
+      const prevCount = gameId ? (dailyGames.counts[gameId] || 0) : 0;
+      const isReplay = Boolean(gameId && prevCount > 0);
+      const awardedPoints = computeGameReward(pointsToReward, isReplay);
+      const newPoints = currentPoints + awardedPoints;
+
+      const nextCounts = { ...dailyGames.counts };
+      const nextPointsByGame = { ...dailyGames.pointsByGame };
       if (gameId) {
-        nextCounts[gameId] = (nextCounts[gameId] || 0) + 1;
+        nextCounts[gameId] = prevCount + 1;
+        nextPointsByGame[gameId] = (nextPointsByGame[gameId] || 0) + awardedPoints;
       }
 
       const updatedDailyGames = {
         date: todayDate,
         counts: nextCounts,
-        kpiNotified: Boolean(dailyGames.kpiNotified),
+        pointsToday: dailyGames.pointsToday + awardedPoints,
+        pointsByGame: nextPointsByGame,
+        kpiNotified: dailyGames.kpiNotified,
       };
 
-      await updateDoc(profileRef, {
+      transaction.update(profileRef, {
         points: newPoints,
         dailyGames: updatedDailyGames,
       });
 
-      return { newPoints, dailyGames: updatedDailyGames };
-    }
-    return null;
+      return { newPoints, awardedPoints, isReplay, dailyGames: updatedDailyGames };
+    });
+
+    return result;
   } catch (error) {
     console.error("Error recording game play: ", error);
     return null;
@@ -293,9 +310,7 @@ export const markGameKpiNotified = async (childId) => {
     if (!profileSnap.exists()) return;
     const data = profileSnap.data();
     const todayDate = getLocalDateString();
-    const dailyGames = data.dailyGames && data.dailyGames.date === todayDate
-      ? { ...data.dailyGames, kpiNotified: true }
-      : { date: todayDate, counts: {}, kpiNotified: true };
+    const dailyGames = { ...normalizeDailyGames(data.dailyGames, todayDate), kpiNotified: true };
     await updateDoc(profileRef, { dailyGames });
   } catch (error) {
     console.error("Error marking game KPI notified: ", error);

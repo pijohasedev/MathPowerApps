@@ -111,6 +111,7 @@ export default function SquareItGame({
   const [winSquare, setWinSquare] = useState(null);
   const [status, setStatus] = useState(null);
   const [wins, setWins] = useState(0);
+  const [onlineReward, setOnlineReward] = useState(null);
 
   const resetGame = useCallback(() => {
     setBoardFlat(Array(GRID_SIZE * GRID_SIZE).fill(null));
@@ -143,7 +144,9 @@ export default function SquareItGame({
           setWins((w) => w + 1);
           const sq = nextRoom.state.winSquare;
           const isTilted = sq && sq.dx > 0 && sq.dy > 0;
-          onWin?.(isTilted ? 18 : 15, 'Square It (Online)');
+          const fullReward = isTilted ? 18 : 15;
+          const awarded = onWin?.(fullReward, 'Square It (Online)') ?? fullReward;
+          setOnlineReward(awarded);
         }
       }
     });
@@ -250,23 +253,24 @@ export default function SquareItGame({
       const isTilted = sq.dx > 0 && sq.dy > 0;
       if (opponentMode === 'local') {
         const winnerName = turn === 'p1' ? 'Pemain 1 (Biru)' : 'Pemain 2 (Merah Jambu)';
+        const fullReward = isTilted ? 6 : 5;
+        const reward = onWin?.(fullReward, 'Square It (2P)') ?? fullReward;
         setStatus({
           type: 'success',
           msg: isTilted
-            ? `Hebat! ${winnerName} bina SEGI EMPAT CONDONG! (${sq.dx}² + ${sq.dy}² = ${sq.sideSq}) (+6 mata 🌟)`
-            : `Syabas! ${winnerName} bina segi empat sama! (+5 mata 🌟)`,
+            ? `Hebat! ${winnerName} bina SEGI EMPAT CONDONG! (${sq.dx}² + ${sq.dy}² = ${sq.sideSq}) (+${reward} mata 🌟)`
+            : `Syabas! ${winnerName} bina segi empat sama! (+${reward} mata 🌟)`,
         });
-        onWin?.(isTilted ? 6 : 5, 'Square It (2P)');
       } else {
         setWins((w) => w + 1);
-        const reward = isTilted ? 16 : 12;
+        const fullReward = isTilted ? 16 : 12;
+        const reward = onWin?.(fullReward, 'Square It (Pythagoras)') ?? fullReward;
         setStatus({
           type: 'success',
           msg: isTilted
             ? `Hebat! Anda bina SEGI EMPAT CONDONG! (${sq.dx}² + ${sq.dy}² = ${sq.sideSq}) (+${reward} mata 🌟)`
             : `Syabas! Anda bina segi empat sama bersisi ${Math.sqrt(sq.sideSq)} unit! (+${reward} mata 🌟)`,
         });
-        onWin?.(reward, 'Square It (Pythagoras)');
       }
     } else if (next.every((cell) => cell !== null)) {
       setStatus({ type: 'info', msg: 'Seri! Grid sudah penuh.' });
@@ -279,6 +283,7 @@ export default function SquareItGame({
 
   const handleOnlineRematch = async () => {
     if (!room) return;
+    setOnlineReward(null);
     await updateGameRoom(room.id, {
       status: 'active',
       roundNumber: (room.roundNumber || 1) + 1,
@@ -414,7 +419,7 @@ export default function SquareItGame({
               {onlineState.winner === 'draw'
                 ? 'Seri! Grid sudah penuh.'
                 : onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya membina segi empat sama! (+${activeWinSquare?.dx > 0 && activeWinSquare?.dy > 0 ? 18 : 15} mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya membina segi empat sama! (+${onlineReward ?? (activeWinSquare?.dx > 0 && activeWinSquare?.dy > 0 ? 18 : 15)} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} berjaya membina segi empat sama!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>

@@ -1270,7 +1270,9 @@ function ParentDashboard() {
                           const todayDate = getLocalDateString();
                           const la = p.dailyLatihanAsas;
                           const laDone = la && la.date === todayDate && la.completed;
-                          const dgCounts = (p.dailyGames && p.dailyGames.date === todayDate) ? (p.dailyGames.counts || {}) : {};
+                          const dgToday = (p.dailyGames && p.dailyGames.date === todayDate) ? p.dailyGames : null;
+                          const dgCounts = dgToday?.counts || {};
+                          const dgPointsToday = dgToday?.pointsToday || 0;
                           const distinctGamesToday = GAME_CARDS.filter((g) => (dgCounts[g.id] || 0) > 0).length;
                           const kpiMet = distinctGamesToday >= gameKpiTarget;
 
@@ -1294,6 +1296,11 @@ function ParentDashboard() {
                                   <span className={`text-xs font-extrabold px-3 py-1 rounded-full inline-flex items-center gap-1 ${kpiMet ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700'}`}>
                                     {kpiMet ? '✅' : '🎯'} {distinctGamesToday} / {gameKpiTarget} (18 jumlah)
                                   </span>
+                                  {dgPointsToday > 0 && (
+                                    <span className="text-[11px] font-bold text-amber-600">
+                                      +{dgPointsToday} mata game hari ini
+                                    </span>
+                                  )}
                                   <button
                                     type="button"
                                     className="text-xs font-bold text-indigo-600 underline hover:text-indigo-800"
@@ -1327,7 +1334,10 @@ function ParentDashboard() {
             
             {kpiDetailChild && (() => {
               const todayDate = getLocalDateString();
-              const counts = (kpiDetailChild.dailyGames && kpiDetailChild.dailyGames.date === todayDate) ? (kpiDetailChild.dailyGames.counts || {}) : {};
+              const dgToday = (kpiDetailChild.dailyGames && kpiDetailChild.dailyGames.date === todayDate) ? kpiDetailChild.dailyGames : null;
+              const counts = dgToday?.counts || {};
+              const pointsByGame = dgToday?.pointsByGame || {};
+              const pointsToday = dgToday?.pointsToday || 0;
               const doneCount = GAME_CARDS.filter((g) => (counts[g.id] || 0) > 0).length;
               return (
                 <div
@@ -1355,7 +1365,7 @@ function ParentDashboard() {
                           <Gamepad2 size={22} /> Rekod Permainan Hari Ini: {kpiDetailChild.name}
                         </h3>
                         <p className="text-muted text-sm m-0">
-                          Tarikh: {todayDate} • Selesai {doneCount} / {GAME_CARDS.length} permainan (Sasaran KPI: {gameKpiTarget})
+                          Tarikh: {todayDate} • Selesai {doneCount} / {GAME_CARDS.length} permainan • Markah Game Hari Ini: +{pointsToday} 🌟 (Sasaran KPI: {gameKpiTarget})
                         </p>
                       </div>
                       <button type="button" className="btn btn-outline" style={{ padding: '0.4rem 0.8rem' }} onClick={() => setKpiDetailChild(null)}>
@@ -1366,6 +1376,7 @@ function ParentDashboard() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.6rem' }}>
                       {GAME_CARDS.map((g) => {
                         const c = counts[g.id] || 0;
+                        const pts = pointsByGame[g.id] || 0;
                         const done = c > 0;
                         return (
                           <div
@@ -1389,7 +1400,7 @@ function ParentDashboard() {
                               </div>
                             </div>
                             <span style={{ fontWeight: 800, fontSize: '0.78rem', color: done ? '#059669' : '#d97706', whiteSpace: 'nowrap' }}>
-                              {done ? `✅ ${c}x` : '⏳ Belum'}
+                              {done ? `✅ ${c}x${pts > 0 ? ` (+${pts}🌟)` : ''}` : '⏳ Belum'}
                             </span>
                           </div>
                         );

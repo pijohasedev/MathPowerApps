@@ -319,12 +319,12 @@ export default function ImbanganPersamaanGame({ onBack, onWin }) {
       setHasWon(true);
       setSolvedCount((c) => c + 1);
       const base = mode === 'cabaran' ? 14 : 10;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, 'Imbangan Persamaan Linear') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Mantap! Persamaan seimbang hingga dapat x = ${nextEq.rc.num} dalam ${stepsLog.length + 1} langkah! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Imbangan Persamaan Linear');
     } else {
       setStatus({
         type: 'info',

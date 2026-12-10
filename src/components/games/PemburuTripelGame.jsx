@@ -88,12 +88,12 @@ export default function PemburuTripelGame({ onBack, onWin }) {
       setHasWon(true);
       setSolvedCount((cnt) => cnt + 1);
       const base = mode === 'cabaran' ? 12 : 8;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, 'Pemburu Tripel Pythagoras') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tepat sekali! ${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c} = ${c}²! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Pemburu Tripel Pythagoras');
     } else {
       setStatus({
         type: 'error',

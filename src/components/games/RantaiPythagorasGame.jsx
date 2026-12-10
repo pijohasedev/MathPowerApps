@@ -141,12 +141,12 @@ export default function RantaiPythagorasGame({ onBack, onWin }) {
     setHasWon(true);
     setSolvedCount((c) => c + 1);
     const base = mode === '3step' ? 16 : 10;
-    const reward = usedHint ? Math.floor(base / 2) : base;
+    const fullReward = usedHint ? Math.floor(base / 2) : base;
+    const reward = onWin?.(fullReward, 'Rantai Jambatan Pythagoras') ?? fullReward;
     setStatus({
       type: 'success',
       msg: `Tahniah! Semua jambatan segi tiga bersambung tepat! (+${reward} mata 🌟)`,
     });
-    onWin?.(reward, 'Rantai Jambatan Pythagoras');
   };
 
   const steps = chainState.chain.steps;

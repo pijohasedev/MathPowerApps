@@ -140,6 +140,7 @@ export default function ConnectThreeGame({
   const [status, setStatus] = useState(null);
   const [lastLog, setLastLog] = useState('');
   const [wins, setWins] = useState(0);
+  const [onlineReward, setOnlineReward] = useState(null);
 
   const resetGame = useCallback((nextLevel = aiLevel) => {
     setAiLevel(nextLevel);
@@ -176,7 +177,8 @@ export default function ConnectThreeGame({
         if (nextRoom.state.winner === myRole) {
           claimedRoundRef.current = nextRoom.roundNumber;
           setWins((w) => w + 1);
-          onWin?.(15, 'First Connect Three (Online)');
+          const awarded = onWin?.(15, 'First Connect Three (Online)') ?? 15;
+          setOnlineReward(awarded);
         }
       }
     });
@@ -316,19 +318,19 @@ export default function ConnectThreeGame({
       setWinInfo(resWin);
       if (opponentMode === 'local') {
         const winnerName = turn === 'p1' ? 'Pemain 1 (Biru)' : 'Pemain 2 (Merah Jambu)';
+        const reward = onWin?.(5, 'First Connect Three (2P)') ?? 5;
         setStatus({
           type: 'success',
-          msg: `Tahniah! ${winnerName} berjaya sambung 3 petak sebaris! (+5 mata 🌟)`,
+          msg: `Tahniah! ${winnerName} berjaya sambung 3 petak sebaris! (+${reward} mata 🌟)`,
         });
-        onWin?.(5, 'First Connect Three (2P)');
       } else {
         setWins((w) => w + 1);
-        const reward = aiLevel === 'sukar' ? 14 : 8;
+        const fullReward = aiLevel === 'sukar' ? 14 : 8;
+        const reward = onWin?.(fullReward, 'First Connect Three') ?? fullReward;
         setStatus({
           type: 'success',
           msg: `Tahniah! Anda berjaya sambung 3 petak sebaris! (+${reward} mata 🌟)`,
         });
-        onWin?.(reward, 'First Connect Three');
       }
     } else if (nextOwners.every((o) => o !== null)) {
       setStatus({ type: 'info', msg: 'Seri! Semua petak telah penuh.' });
@@ -341,6 +343,7 @@ export default function ConnectThreeGame({
 
   const handleOnlineRematch = async () => {
     if (!room) return;
+    setOnlineReward(null);
     await updateGameRoom(room.id, {
       status: 'active',
       roundNumber: (room.roundNumber || 1) + 1,
@@ -528,7 +531,7 @@ export default function ConnectThreeGame({
               {onlineState.winner === 'draw'
                 ? 'Seri! Semua petak telah penuh.'
                 : onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya sambung 3 sebaris! (+15 mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya sambung 3 sebaris! (+${onlineReward ?? 15} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} berjaya sambung 3 sebaris!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>

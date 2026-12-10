@@ -80,12 +80,12 @@ export default function BelonIntegerGame({ onBack, onWin }) {
     if (nextAlt === mission.target) {
       setHasWon(true);
       setSolvedCount((c) => c + 1);
-      const reward = logs.length <= 2 ? 10 : 7;
+      const fullReward = logs.length <= 2 ? 10 : 7;
+      const reward = onWin?.(fullReward, 'Belon Udara Panas') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tepat! Belon mendarat di aras ${mission.target > 0 ? `+${mission.target}` : mission.target} dalam ${logs.length + 1} langkah! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Belon Udara Panas');
     }
   };
 

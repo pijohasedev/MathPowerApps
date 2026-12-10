@@ -322,12 +322,12 @@ export default function PenimbangAlgebraGame({ onBack, onWin }) {
       setHasWonRound(true);
       setSolvedCount((c) => c + 1);
       const base = puzzle.vars.length >= 3 ? 15 : puzzle.vars.length === 2 ? 12 : 10;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, 'Penimbang Algebra') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Hebat! Semua penimbang seimbang sempurna! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Penimbang Algebra');
     } else {
       setStatus({
         type: 'error',

@@ -30,6 +30,7 @@ export default function NimGame({
   const [showHint, setShowHint] = useState(false);
   const [usedHint, setUsedHint] = useState(false);
   const [wins, setWins] = useState(0);
+  const [onlineReward, setOnlineReward] = useState(null);
 
   const resetGame = useCallback((stones, starter = 'player') => {
     setRemaining(stones);
@@ -70,7 +71,8 @@ export default function NimGame({
         if (nextRoom.state.winner === myRole) {
           claimedRoundRef.current = nextRoom.roundNumber;
           setWins((w) => w + 1);
-          onWin?.(15, 'Strategi Nim (Online)');
+          const awarded = onWin?.(15, 'Strategi Nim (Online)') ?? 15;
+          setOnlineReward(awarded);
         }
       }
     });
@@ -183,20 +185,20 @@ export default function NimGame({
     if (nextRem === 0) {
       if (opponentMode === 'local') {
         const winnerName = turn === 'player' ? 'Pemain 1 (Biru)' : 'Pemain 2 (Merah Jambu)';
+        const reward = onWin?.(5, 'Strategi Nim (2P)') ?? 5;
         setStatus({
           type: 'success',
-          msg: `Tahniah! ${winnerName} mengambil batu terakhir dan menang! (+5 mata 🌟)`,
+          msg: `Tahniah! ${winnerName} mengambil batu terakhir dan menang! (+${reward} mata 🌟)`,
         });
-        onWin?.(5, 'Strategi Nim (2P)');
       } else {
         setWins((w) => w + 1);
         const base = aiLevel === 'pintar' ? 12 : 8;
-        const reward = usedHint ? Math.floor(base / 2) : base;
+        const fullReward = usedHint ? Math.floor(base / 2) : base;
+        const reward = onWin?.(fullReward, 'Strategi Nim') ?? fullReward;
         setStatus({
           type: 'success',
           msg: `Hebat! Anda mengambil batu terakhir dan mengalahkan AI! (+${reward} mata 🌟)`,
         });
-        onWin?.(reward, 'Strategi Nim');
       }
     } else if (opponentMode === 'local') {
       setTurn(turn === 'player' ? 'p2' : 'player');
@@ -207,6 +209,7 @@ export default function NimGame({
 
   const handleOnlineRematch = async () => {
     if (!room) return;
+    setOnlineReward(null);
     const stones = onlineState?.totalStones || 15;
     await updateGameRoom(room.id, {
       status: 'active',
@@ -384,7 +387,7 @@ export default function NimGame({
           <div className={`game-feedback ${onlineState.winner === myRole ? 'success' : 'error'}`}>
             <span>
               {onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda menang perlawanan online! (+15 mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda menang perlawanan online! (+${onlineReward ?? 15} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} mengambil batu terakhir dan menang!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>

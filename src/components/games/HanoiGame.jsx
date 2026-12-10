@@ -82,14 +82,14 @@ export default function HanoiGame({ onBack, onWin }) {
       setSolvedCount((c) => c + 1);
       const isOptimum = nextMoves === minMoves;
       const baseReward = numDisks === 3 ? 8 : numDisks === 4 ? 12 : 18;
-      const reward = isOptimum ? baseReward + 5 : baseReward;
+      const fullReward = isOptimum ? baseReward + 5 : baseReward;
+      const reward = onWin?.(fullReward, `Menara Hanoi (${numDisks} Cakera)`) ?? fullReward;
       setStatus({
         type: 'success',
         msg: isOptimum
           ? `Luar biasa! Anda selesaikan dalam tepat ${nextMoves} langkah minimum (2^${numDisks} − 1)! (+${reward} mata 🌟)`
           : `Syabas! Menara berjaya dipindahkan dalam ${nextMoves} langkah (optimum: ${minMoves}). (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, `Menara Hanoi (${numDisks} Cakera)`);
     }
   };
 

@@ -133,12 +133,12 @@ export default function LaluanLaserGame({ onBack, onWin }) {
       setHasWon(true);
       setSolvedCount((cnt) => cnt + 1);
       const base = mode === 'cabaran' ? 14 : 10;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, 'Laluan Laser (y = mx + c)') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tepat mengenai sasaran! Persamaan ${formatLineEquation(currentM.label, cVal)} menghubungkan kedua-dua titik! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Laluan Laser (y = mx + c)');
     } else {
       setStatus({
         type: 'error',

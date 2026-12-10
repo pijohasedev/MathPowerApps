@@ -100,12 +100,12 @@ export default function MesinSongsangGame({ onBack, onWin }) {
 
     setHasWon(true);
     setSolvedCount((c) => c + 1);
-    const reward = stepCount === 3 ? 12 : 8;
+    const fullReward = stepCount === 3 ? 12 : 8;
+    const reward = onWin?.(fullReward, 'Mesin Fungsi Songsang') ?? fullReward;
     setStatus({
       type: 'success',
       msg: `Tepat! Nilai x = ${machine.x}. Anda berjaya menguasai kerja songsang persamaan linear! (+${reward} mata 🌟)`,
     });
-    onWin?.(reward, 'Mesin Fungsi Songsang');
   };
 
   return (

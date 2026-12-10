@@ -112,12 +112,12 @@ export default function SegiEmpatAjaibGame({ onBack, onWin }) {
 
     setHasWon(true);
     setSolvedCount((c) => c + 1);
-    const reward = hintFlag ? 5 : 10;
+    const fullReward = hintFlag ? 5 : 10;
+    const reward = onWin?.(fullReward, 'Segi Empat Ajaib Integer') ?? fullReward;
     setStatus({
       type: 'success',
       msg: `Cemerlang! Semua baris, lajur & pepenjuru berjumlah ${target}! (+${reward} mata 🌟)`,
     });
-    onWin?.(reward, 'Segi Empat Ajaib Integer');
   };
 
   const usedNumbers = new Set();

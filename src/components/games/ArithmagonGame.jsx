@@ -129,12 +129,13 @@ export default function ArithmagonGame({ onBack, onWin }) {
       setHasWon(true);
       setSolvedCount((c) => c + 1);
       const base = mode === 'algebra' ? 14 : 10;
-      const reward = usedHint ? Math.floor(base / 2) : base;
+      const fullReward = usedHint ? Math.floor(base / 2) : base;
+      const reward =
+        onWin?.(fullReward, mode === 'algebra' ? 'Arithmagon Algebra' : 'Arithmagon Nombor') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tepat sekali! Ketiga-tiga bucu segi tiga sepadan dengan jumlah setiap sisi! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, mode === 'algebra' ? 'Arithmagon Algebra' : 'Arithmagon Nombor');
     } else {
       setStatus({
         type: 'error',

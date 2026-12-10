@@ -176,12 +176,12 @@ export default function KenKenGame({ onBack, onWin }) {
       setHasWon(true);
       setSolvedCount((c) => c + 1);
       const base = n === 5 ? 18 : 12;
-      const reward = hintFlag ? Math.floor(base / 2) : base;
+      const fullReward = hintFlag ? Math.floor(base / 2) : base;
+      const reward = onWin?.(fullReward, `KenKen ${n}×${n}`) ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tahniah! Grid KenKen ${n}×${n} diselesaikan dengan sempurna! (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, `KenKen ${n}×${n}`);
     },
     [onWin]
   );

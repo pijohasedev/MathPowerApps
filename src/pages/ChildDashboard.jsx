@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-hooks/purity */
 import React, { useState, useEffect, useRef } from 'react';
-import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, getGameKpiSettings, recordGamePlay, markGameKpiNotified, getLocalDateString, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, notifyTelegramGameKpiCompleted, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
+import { getQuestions, getProfiles, updatePoints, deductPoints, addRedemption, updateLastLogin, updateSessionTime, getRewards, completeSifir, completeLatihanAsas, getGameKpiSettings, recordGamePlay, markGameKpiNotified, normalizeDailyGames, getLocalDateString, notifyTelegramAllSifirCompleted, notifyTelegramLatihanAsasCompleted, notifyTelegramRedemption, notifyTelegramGameKpiCompleted, logAnswer, getAiSettings, evaluateWithGemini } from '../services/store';
 import LatexRenderer from '../components/LatexRenderer';
 import { createPortal } from 'react-dom';
 import '../calculator.css';
@@ -513,7 +513,8 @@ function ChildDashboard() {
   };
 
   const handleGameRewardPoints = async (pointsToAdd, _gameLabel, gameId = null) => {
-    if (!currentChild || !pointsToAdd) return;
+    if (!currentChild || !pointsToAdd) return null;
+    let rewardResult = null;
     if (gameId) {
       const [res, latestKpiCfg] = await Promise.all([
         recordGamePlay(currentChild.id, gameId, pointsToAdd),
@@ -522,6 +523,7 @@ function ChildDashboard() {
       const activeTarget = latestKpiCfg?.dailyTarget || gameKpiTarget;
       setGameKpiTarget(activeTarget);
       if (res) {
+        rewardResult = res;
         setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints, dailyGames: res.dailyGames } : prev));
         const completedCount = Object.keys(res.dailyGames?.counts || {}).length;
         if (completedCount >= activeTarget && !res.dailyGames?.kpiNotified) {
@@ -537,6 +539,7 @@ function ChildDashboard() {
     } else {
       const res = await updatePoints(currentChild.id, pointsToAdd);
       if (res && typeof res.newPoints === 'number') {
+        rewardResult = { newPoints: res.newPoints, awardedPoints: pointsToAdd, isReplay: false };
         setCurrentChild((prev) => (prev ? { ...prev, points: res.newPoints } : prev));
       }
     }
@@ -546,6 +549,7 @@ function ChildDashboard() {
       origin: { y: 0.65 },
       colors: ['#6366f1', '#ec4899', '#10b981', '#f59e0b'],
     });
+    return rewardResult;
   };
 
   const handleRedeemPoints = async (cost, time) => {
@@ -644,7 +648,10 @@ function ChildDashboard() {
   
   const todayDate = getLocalDateString();
   const completedSifirs = (currentChild.dailySifir && currentChild.dailySifir.date === todayDate) ? currentChild.dailySifir.completed : [];
-  const dailyGameCounts = (currentChild.dailyGames && currentChild.dailyGames.date === todayDate) ? (currentChild.dailyGames.counts || {}) : {};
+  const dailyGamesToday = normalizeDailyGames(currentChild.dailyGames, todayDate);
+  const dailyGameCounts = dailyGamesToday.counts;
+  const dailyGamePointsToday = dailyGamesToday.pointsToday;
+  const dailyGamePointsByGame = dailyGamesToday.pointsByGame;
 
   return (
     <div className="flex gap-4 w-full">
@@ -757,6 +764,8 @@ function ChildDashboard() {
             activeOnlineRoom={activeOnlineRoom}
             onClearOnlineRoom={() => setActiveOnlineRoom(null)}
             dailyGameCounts={dailyGameCounts}
+            dailyGamePointsToday={dailyGamePointsToday}
+            dailyGamePointsByGame={dailyGamePointsByGame}
             gameKpiTarget={gameKpiTarget}
           />
         )}

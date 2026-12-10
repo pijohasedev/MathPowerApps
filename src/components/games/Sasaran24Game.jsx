@@ -417,12 +417,12 @@ export default function Sasaran24Game({ onBack, onWin }) {
     if (isEqualTarget(res, puzzle.target)) {
       setHasWonRound(true);
       setSolvedCount((c) => c + 1);
-      const reward = usedHint ? 3 : 6;
+      const fullReward = usedHint ? 3 : 6;
+      const reward = onWin?.(fullReward, 'Sasaran 24 (Senang)') ?? fullReward;
       setStatus({
         type: 'success',
         msg: `Tepat sekali! ${exprText} = ${puzzle.target}. (+${reward} mata 🌟)`,
       });
-      onWin?.(reward, 'Sasaran 24 (Senang)');
     } else {
       setStatus({
         type: 'error',
@@ -495,12 +495,14 @@ export default function Sasaran24Game({ onBack, onWin }) {
         setTimerRunning(false);
         setSolvedCount((c) => c + 1);
         const baseReward = mode === 'sederhana' ? 10 : 14;
-        const reward = usedHint ? Math.floor(baseReward / 2) : baseReward;
+        const fullReward = usedHint ? Math.floor(baseReward / 2) : baseReward;
+        const reward =
+          onWin?.(fullReward, mode === 'sederhana' ? 'Sasaran 24 (Sederhana)' : 'Countdown / Integer') ??
+          fullReward;
         setStatus({
           type: 'success',
           msg: `Tepat sekali! ${mergedCard.expr} = ${puzzle.target}. (+${reward} mata 🌟)`,
         });
-        onWin?.(reward, mode === 'sederhana' ? 'Sasaran 24 (Sederhana)' : 'Countdown / Integer');
       } else {
         setStatus({
           type: 'error',

@@ -103,12 +103,12 @@ export default function JarakPythagorasGame({ onBack, onWin }) {
     setShowTriangle(true);
     setSolvedCount((cnt) => cnt + 1);
     const base = mode === 'cabaran' ? 14 : 10;
-    const reward = usedHint ? Math.floor(base / 2) : base;
+    const fullReward = usedHint ? Math.floor(base / 2) : base;
+    const reward = onWin?.(fullReward, 'Laluan Terpendek Pythagoras') ?? fullReward;
     setStatus({
       type: 'success',
       msg: `Tepat sekali! ${puzzle.dx}² + ${puzzle.dy}² = ${puzzle.hyp}², maka jarak terpendek AB = ${puzzle.hyp} unit! (+${reward} mata 🌟)`,
     });
-    onWin?.(reward, 'Laluan Terpendek Pythagoras');
   };
 
   // Grid [-8..8] mapped onto 360x360
