@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Gamepad2, ChevronRight, Sparkles, CheckCircle, Clock, Target } from 'lucide-react';
 import '../../games.css';
-import { REPLAY_GAME_CREDIT, computeGameReward } from '../../services/store';
+import { GAME_WIN_CREDIT, computeGameReward } from '../../services/store';
 import { CATEGORY_TABS, GAME_CARDS } from './gameCatalog';
 import Sasaran24Game from './Sasaran24Game';
 import PenimbangAlgebraGame from './PenimbangAlgebraGame';
@@ -57,8 +57,7 @@ export default function PermainanMatematikHub({
   const handleWin = useCallback((points, gameLabel) => {
     const gameId = currentGameRef.current;
     const prevCount = gameId ? (dailyCountsRef.current[gameId] || 0) : 0;
-    const isReplay = Boolean(gameId && prevCount > 0);
-    const awarded = computeGameReward(points, isReplay);
+    const awarded = computeGameReward(points);
 
     if (gameId) {
       dailyCountsRef.current = { ...dailyCountsRef.current, [gameId]: prevCount + 1 };
@@ -151,9 +150,8 @@ export default function PermainanMatematikHub({
           }}
         >
           <span>
-            {isReplayMode
-              ? `🔄 Mod Ulangan Hari Ini (${playCount}× selesai) — Ulangan hanya dapat +${REPLAY_GAME_CREDIT} kredit`
-              : `🎁 Kredit Penuh Hari Ini Tersedia — Selesai kali pertama dapat markah penuh, ulangan +${REPLAY_GAME_CREDIT} kredit`}
+            🎮 Ganjaran Permainan: +{GAME_WIN_CREDIT} mata setiap kali selesai
+            {isReplayMode ? ` (${playCount}× selesai hari ini)` : ' (Belum dimainkan hari ini)'}
           </span>
           <span style={{ opacity: 0.9 }}>
             Skor Game Ini Hari Ini: +{gameScoreToday} 🌟 | Jumlah Hari Ini: +{dailyGamePointsToday} 🌟 (Reset harian)
@@ -184,7 +182,7 @@ export default function PermainanMatematikHub({
             <Gamepad2 size={28} /> Permainan Minda Matematik
           </h2>
           <p className="text-muted" style={{ margin: 0 }}>
-            18 permainan interaktif meliputi Pemikiran Kritis serta 4 topik teras Matematik Menengah (Integer, Algebra, Kecerunan & Pythagoras). Kredit penuh sekali sehari bagi setiap permainan; ulangan dapat +{REPLAY_GAME_CREDIT} kredit (reset setiap hari).
+            18 permainan interaktif meliputi Pemikiran Kritis serta 4 topik teras Matematik Menengah (Integer, Algebra, Kecerunan & Pythagoras). Setiap permainan memberi +{GAME_WIN_CREDIT} mata setiap kali selesai (rekod & markah harian reset setiap hari).
           </p>
         </div>
         <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
@@ -288,10 +286,8 @@ export default function PermainanMatematikHub({
               </div>
 
               <div className="flex justify-between items-center" style={{ paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', width: '100%' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isPlayedToday ? '#d97706' : 'var(--primary-color)' }}>
-                  {isPlayedToday
-                    ? `Ulangan: +${REPLAY_GAME_CREDIT} kredit${gamePtsToday > 0 ? ` (+${gamePtsToday} 🌟)` : ''}`
-                    : `Kredit Penuh: ${card.reward}`}
+                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isPlayedToday ? '#059669' : 'var(--primary-color)' }}>
+                  Ganjaran: +{GAME_WIN_CREDIT} mata{gamePtsToday > 0 ? ` (+${gamePtsToday} 🌟 hari ini)` : ''}
                 </span>
                 <span className="flex items-center gap-1" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--secondary-color)' }}>
                   Main <ChevronRight size={16} />

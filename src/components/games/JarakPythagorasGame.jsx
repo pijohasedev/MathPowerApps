@@ -163,7 +163,7 @@ export default function JarakPythagorasGame({ onBack, onWin }) {
                   setUsedHint(true);
                 }}
               >
-                <Eye size={14} /> Tunjuk Segi Tiga (50% mata)
+                <Eye size={14} /> Tunjuk Segi Tiga
               </button>
             )}
             <button type="button" className="btn btn-outline" style={{ padding: '0.45rem 0.9rem', fontSize: '0.85rem' }} onClick={() => startNew(mode)}>

@@ -45,7 +45,6 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
   const isRoundEnded = found || outOfTries;
   const triesLeft = MAX_TRIES - guesses.length;
   const rewardTable = mode === 'cabaran' ? REWARDS_CABARAN : REWARDS_SENANG;
-  const nextReward = triesLeft > 0 ? rewardTable[guesses.length] : 0;
 
   const toSvgX = (x) => 180 + x * 28;
   const toSvgY = (y) => 180 - y * 28;
@@ -101,7 +100,7 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
           <div>
             <h2 style={{ margin: 0, fontSize: '1.35rem' }} className="text-primary">🗺️ Pemburu Harta Karun</h2>
             <p className="text-muted" style={{ fontSize: '0.82rem', margin: 0 }}>
-              Anda ada <strong>{MAX_TRIES} cubaan</strong> untuk mencari koordinat harta karun (x, y). Lebih cepat jumpa, lebih tinggi mata!
+              Anda ada <strong>{MAX_TRIES} cubaan</strong> untuk mencari koordinat harta karun (x, y).
             </p>
           </div>
         </div>
@@ -127,7 +126,7 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
             </span>
             {!isRoundEnded && (
               <span className="game-badge game-badge-emerald">
-                Ganjaran Cubaan Ini: +{nextReward} 🌟
+                Ganjaran Menang: +2 🌟
               </span>
             )}
           </div>
@@ -152,7 +151,7 @@ export default function PemburuKoordinatGame({ onBack, onWin }) {
                 : 'Setiap imbasan melukis bulatan radar (jejari² = d² = Δx² + Δy²). Harta karun terletak di titik persilangan bulatan-bulatan radar tersebut!'}
             </div>
             <div>
-              3. Kadar mata berkurang setiap cubaan: <strong>{rewardTable.join(' → ')} 🌟</strong>.
+              3. Berjaya menemui harta karun sebelum cubaan tamat memberi <strong>+2 🌟</strong>.
             </div>
           </div>
         )}

@@ -369,7 +369,7 @@ export default function LaluanLaserGame({ onBack, onWin }) {
                 });
               }}
             >
-              <Lightbulb size={15} /> {showHint ? 'Tutup Petunjuk' : 'Petunjuk Kiraan m (50% mata)'}
+              <Lightbulb size={15} /> {showHint ? 'Tutup Petunjuk' : 'Petunjuk Kiraan m'}
             </button>
           </div>
         </div>

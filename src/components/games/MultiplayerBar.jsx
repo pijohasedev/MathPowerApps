@@ -126,7 +126,7 @@ export default function MultiplayerBar({
             {' '}vs{' '}
             <span style={{ color: '#db2777' }}>{room.guestName} {room.guestId === currentChild?.id ? '(Anda)' : ''}</span>
           </span>
-          <span className="game-badge game-badge-emerald">Hadiah Pemenang: +15 🌟</span>
+          <span className="game-badge game-badge-emerald">Hadiah Pemenang: +2 🌟</span>
         </div>
       )}
     </div>

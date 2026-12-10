@@ -407,7 +407,7 @@ export default function PenimbangAlgebraGame({ onBack, onWin }) {
               });
             }}
           >
-            <Eye size={14} /> {showEquation ? 'Sembunyi Persamaan' : 'Lihat Persamaan (50% mata)'}
+            <Eye size={14} /> {showEquation ? 'Sembunyi Persamaan' : 'Lihat Persamaan'}
           </button>
         </div>
 

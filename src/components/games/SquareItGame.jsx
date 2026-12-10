@@ -419,7 +419,7 @@ export default function SquareItGame({
               {onlineState.winner === 'draw'
                 ? 'Seri! Grid sudah penuh.'
                 : onlineState.winner === myRole
-                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya membina segi empat sama! (+${onlineReward ?? (activeWinSquare?.dx > 0 && activeWinSquare?.dy > 0 ? 18 : 15)} mata 🌟)`
+                ? `🎉 Tahniah ${currentChild?.name}! Anda berjaya membina segi empat sama! (+${onlineReward ?? 2} mata 🌟)`
                 : `🏆 ${onlineState.winner === 'host' ? room.hostName : room.guestName} berjaya membina segi empat sama!`}
             </span>
             <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }} onClick={handleOnlineRematch}>

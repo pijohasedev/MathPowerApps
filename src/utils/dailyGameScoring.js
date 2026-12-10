@@ -1,4 +1,5 @@
-export const REPLAY_GAME_CREDIT = 2;
+export const GAME_WIN_CREDIT = 2;
+export const REPLAY_GAME_CREDIT = GAME_WIN_CREDIT;
 
 /**
  * Normalizes a child's `dailyGames` record for `todayDate`,
@@ -24,11 +25,10 @@ export const normalizeDailyGames = (dailyGames, todayDate) => {
 };
 
 /**
- * Returns full credit on the first win of the day for a game,
- * or REPLAY_GAME_CREDIT (2) on replays within the same day.
+ * Returns the fixed credit (2 points) whenever a game is won/completed.
  */
-export const computeGameReward = (fullPoints, isReplay) => {
+export const computeGameReward = (fullPoints) => {
   const raw = Math.max(0, Number(fullPoints) || 0);
   if (raw <= 0) return 0;
-  return isReplay ? REPLAY_GAME_CREDIT : raw;
+  return GAME_WIN_CREDIT;
 };

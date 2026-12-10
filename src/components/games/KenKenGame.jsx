@@ -190,14 +190,12 @@ export default function KenKenGame({ onBack, onWin }) {
     (val) => {
       if (hasWon || !selected) return;
       const [sr, sc] = selected;
-      setGrid((prev) => {
-        const next = prev.map((row, r) => row.map((cell, c) => (r === sr && c === sc ? val : cell)));
-        setStatus(null);
-        checkWin(next, puzzle, usedHint);
-        return next;
-      });
+      const next = grid.map((row, r) => row.map((cell, c) => (r === sr && c === sc ? val : cell)));
+      setGrid(next);
+      setStatus(null);
+      checkWin(next, puzzle, usedHint);
     },
-    [hasWon, selected, puzzle, usedHint, checkWin]
+    [hasWon, selected, grid, puzzle, usedHint, checkWin]
   );
 
   useEffect(() => {
@@ -244,13 +242,11 @@ export default function KenKenGame({ onBack, onWin }) {
 
     const [hr, hc] = targetCell;
     const hintVal = puzzle.solution[hr][hc];
+    const next = grid.map((row, r) => row.map((cell, c) => (r === hr && c === hc ? hintVal : cell)));
     setUsedHint(true);
     setSelected([hr, hc]);
-    setGrid((prev) => {
-      const next = prev.map((row, r) => row.map((cell, c) => (r === hr && c === hc ? hintVal : cell)));
-      checkWin(next, puzzle, true);
-      return next;
-    });
+    setGrid(next);
+    checkWin(next, puzzle, true);
   };
 
   const hasConflict = (r, c) => {

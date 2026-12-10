@@ -663,6 +663,9 @@ function ChildDashboard() {
         <div className="text-center mb-8 bg-indigo-50 p-4 rounded-xl border border-indigo-100">
           <h4 className="text-xs uppercase tracking-wider text-muted font-bold mb-1">Mata Terkumpul</h4>
           <h2 className="text-3xl text-primary m-0 flex items-center justify-center gap-2"><span className="text-xl">🌟</span>{currentChild.points}</h2>
+          <p className="text-xs font-bold text-emerald-700 mt-2 mb-0">
+            Game Hari Ini: +{dailyGamePointsToday} 🌟
+          </p>
         </div>
 
         <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: 0 }}>

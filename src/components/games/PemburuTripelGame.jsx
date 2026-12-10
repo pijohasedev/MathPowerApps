@@ -258,7 +258,7 @@ export default function PemburuTripelGame({ onBack, onWin }) {
               });
             }}
           >
-            <Lightbulb size={15} /> {showHint ? 'Tutup Petunjuk' : 'Petunjuk (50% mata)'}
+            <Lightbulb size={15} /> {showHint ? 'Tutup Petunjuk' : 'Petunjuk'}
           </button>
         </div>
       </div>
