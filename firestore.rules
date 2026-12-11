@@ -1,8 +1,98 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // Allow read/write access to all users to restore functionality
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: profiles/{profileId}
+    //   - name: string
+    //   - tahunTingkatan: string
+    //   - pin: string
+    //   - points: int
+    //   - dailyGames: map {
+    //       date: string (YYYY-MM-DD),
+    //       counts: map<string, int>,
+    //       pointsToday: int,
+    //       pointsByGame: map<string, int>,
+    //       kpiNotified: bool
+    //     }
+    // Other collections: questions, redemptions, rewards, settings,
+    // performanceLogs, gameRooms (PIN-based family app, no Firebase Auth).
+    // ===============================================================
+
+    function isDailyGamesUnchanged() {
+      return request.resource.data.get('dailyGames', null) == resource.data.get('dailyGames', null);
+    }
+
+    function isValidDailyGamesShape(dg) {
+      return dg is map
+        && dg.keys().hasAll(['date', 'counts', 'pointsToday', 'pointsByGame', 'kpiNotified'])
+        && dg.date is string
+        && dg.date.size() == 10
+        && dg.counts is map
+        && dg.pointsToday is int
+        && dg.pointsToday >= 0
+        && dg.pointsByGame is map
+        && dg.kpiNotified is bool;
+    }
+
+    function isValidDailyGamesDelta(dg, oldPoints, newPoints, oldCounts, oldPointsToday) {
+      let delta = newPoints - oldPoints;
+      let isNewGameToday = dg.counts.size() == oldCounts.size() + 1;
+      let maxAllowedDelta = isNewGameToday ? 10 : 2;
+      return delta >= 0
+        && (delta == 0 || delta == maxAllowedDelta)
+        && dg.pointsToday == oldPointsToday + delta;
+    }
+
+    function isValidDailyGamesUpdate() {
+      let dg = request.resource.data.dailyGames;
+      let oldPoints = ('points' in resource.data && resource.data.points is int) ? resource.data.points : 0;
+      let newPoints = request.resource.data.get('points', 0);
+      let hasOldDg = ('dailyGames' in resource.data) && (resource.data.dailyGames is map) && ('date' in resource.data.dailyGames);
+      let sameDay = hasOldDg && resource.data.dailyGames.date == dg.date;
+      let oldCounts = (sameDay && ('counts' in resource.data.dailyGames) && (resource.data.dailyGames.counts is map))
+        ? resource.data.dailyGames.counts
+        : {};
+      let oldPointsToday = (sameDay && ('pointsToday' in resource.data.dailyGames) && (resource.data.dailyGames.pointsToday is int))
+        ? resource.data.dailyGames.pointsToday
+        : 0;
+
+      return isValidDailyGamesShape(dg)
+        && newPoints is int
+        && isValidDailyGamesDelta(dg, oldPoints, newPoints, oldCounts, oldPointsToday);
+    }
+
+    function isValidProfileUpdate() {
+      return isDailyGamesUnchanged() || isValidDailyGamesUpdate();
+    }
+
+    match /profiles/{profileId} {
+      allow read, create, delete: if true;
+      allow update: if isValidProfileUpdate();
+    }
+
+    match /questions/{docId} {
+      allow read, write: if true;
+    }
+
+    match /redemptions/{docId} {
+      allow read, write: if true;
+    }
+
+    match /rewards/{docId} {
+      allow read, write: if true;
+    }
+
+    match /settings/{docId} {
+      allow read, write: if true;
+    }
+
+    match /performanceLogs/{docId} {
+      allow read, write: if true;
+    }
+
+    match /gameRooms/{docId} {
       allow read, write: if true;
     }
   }

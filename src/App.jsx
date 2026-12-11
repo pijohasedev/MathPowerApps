@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
 import Home from './pages/Home';
 import ChildDashboard from './pages/ChildDashboard';
@@ -5,6 +6,47 @@ import ParentDashboard from './pages/ParentDashboard';
 import 'katex/dist/katex.min.css';
 
 function App() {
+  useEffect(() => {
+    if (!import.meta.env.PROD) return undefined;
+    const currentBuildId = import.meta.env.VITE_APP_BUILD_ID;
+    if (!currentBuildId) return undefined;
+
+    let isChecking = false;
+    const checkForUpdate = async () => {
+      if (isChecking) return;
+      isChecking = true;
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.buildId && data.buildId !== currentBuildId) {
+          window.location.reload();
+        }
+      } catch {
+        // Ignore transient network errors during update checks
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkForUpdate();
+      }
+    };
+
+    checkForUpdate();
+    window.addEventListener('focus', checkForUpdate);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const intervalId = setInterval(checkForUpdate, 180000);
+
+    return () => {
+      window.removeEventListener('focus', checkForUpdate);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(intervalId);
+    };
+  }, []);
+
   return (
     <Router>
       <div className="app-container">

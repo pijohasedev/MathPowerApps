@@ -63,7 +63,35 @@ function aiDevProxyPlugin() {
   };
 }
 
+function versionManifestPlugin() {
+  const buildId = new Date().toISOString();
+  return {
+    name: 'version-manifest',
+    config() {
+      return {
+        define: {
+          'import.meta.env.VITE_APP_BUILD_ID': JSON.stringify(buildId),
+        },
+      };
+    },
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.end(JSON.stringify({ buildId }));
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ buildId }),
+      });
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), aiDevProxyPlugin()],
+  plugins: [react(), aiDevProxyPlugin(), versionManifestPlugin()],
 })
